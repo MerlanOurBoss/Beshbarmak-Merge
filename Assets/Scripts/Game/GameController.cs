@@ -8,8 +8,9 @@ using Random = UnityEngine.Random;
 namespace Beshbarmak
 {
     /// <summary>
-    /// Game rules: aiming and dropping, merging with combos, helpers, scoring, losing (dishes above
-    /// the line for 2.4 s), the "ending" sequence, progress (album, achievements, daily challenge).
+    /// Game rules: aiming, swapping and dropping, merging with combos, helpers, guests and feasts, scoring,
+    /// losing (dishes above the line for 2.4 s, with one rescue per game), the "ending" sequence,
+    /// progress (album stars, achievements, daily challenges).
     /// </summary>
     public class GameController : MonoBehaviour
     {
@@ -18,7 +19,10 @@ namespace Beshbarmak
         public const float GravityPx = 2300f;
         public const float DropCooldown = 0.5f;
         public const float OverDelay = 2.4f;
+        public const int RescueRemoves = 3;
         const float KeyboardAimSpeed = 430f;
+        /// <summary>Where served dishes fly to: the guest card in the bottom panel (world pixels).</summary>
+        static readonly Vector2 GuestCardPx = new(260f, 887f);
 
         [Header("Data")]
         public DishCatalog catalog;
@@ -32,9 +36,12 @@ namespace Beshbarmak
         public Sfx sfx;
         public Hud hud;
         public Modals modals;
+        public KazanSkin kazanSkin;
 
         [Header("Field visuals")]
         public SpriteRenderer dangerLine;
+        [Tooltip("Red glow under the overflow line, shown while dishes are near the top.")]
+        public SpriteRenderer dangerGlow;
         public SpriteRenderer aimLine;
         public SpriteRenderer stringLine;
         public SpriteRenderer hand;
@@ -52,23 +59,39 @@ namespace Beshbarmak
         public bool[] Discovered { get; private set; }
         public bool SpoonMode { get; private set; }
         public bool Paused => modals != null && modals.AnyOpen;
+        /// <summary>Some dish is close to the overflow line: the line blinks and faces get scared.</summary>
+        public bool Danger => danger && Phase == State.Play;
+        public const float DangerZone = 90f;
+
+        /// <summary>The guest waiting at the table, or null.</summary>
+        public GuestOrder Guest { get; private set; }
+        /// <summary>Seconds of feast left (points ×2).</summary>
+        public float FeastLeft { get; private set; }
+        public bool FeastActive => FeastLeft > 0f && Phase == State.Play;
+        public bool RescueUsed { get; private set; }
+        /// <summary>The dish in hand was already swapped with the next one since the last drop.</summary>
+        public bool Swapped { get; private set; }
+        public bool CanSwap => Phase == State.Play && !Paused && !SpoonMode && !Swapped && Current != Next;
 
         public Profile Profile { get; private set; }
         public GameStats Stats { get; private set; }
         public ComboTracker Combo { get; } = new();
         public HelperBank Helpers { get; } = new();
-        public DailyChallenge Daily { get; private set; }
+        public DailyChallenge[] Daily { get; private set; }
         public static DateTime Today => DateTime.Now.Date;
 
         readonly List<DishBody> bodies = new();
         readonly List<DishBody> endQueue = new();
         readonly List<RaycastResult> uiHits = new();
+        System.Random guestRng = new();
         float aimX = World.W / 2f;
         float cooldown, overT, endTimer;
         bool danger, pressing;
+        int lastDropped = -1, guestDropsLeft;
 
         static readonly Color PopupColor = Hex.C("#fff3b0");
         static readonly Color ComboColor = Hex.C("#ff9a3c");
+        static readonly Color GuestColor = Hex.C("#9ff0c0");
 
         void Awake()
         {
@@ -79,7 +102,11 @@ namespace Beshbarmak
             Daily = DailyChallenge.For(Today);
         }
 
-        void Start() => NewGame();
+        void Start()
+        {
+            if (kazanSkin != null) kazanSkin.Apply(Profile.skin);
+            NewGame();
+        }
 
         public void NewGame()
         {
@@ -98,6 +125,12 @@ namespace Beshbarmak
             danger = false;
             pressing = false;
             SpoonMode = false;
+            Swapped = false;
+            RescueUsed = false;
+            FeastLeft = 0f;
+            Guest = null;
+            guestDropsLeft = GuestOrder.FirstAfterDrops;
+            guestRng = new System.Random();
             Discovered = new bool[catalog.Count];
             Stats = new GameStats(catalog.Count);
             Combo.Reset();
@@ -105,6 +138,7 @@ namespace Beshbarmak
             Daily = DailyChallenge.For(Today);
             Phase = State.Play;
             Current = Random.Range(0, 3);
+            lastDropped = -1;
             Next = RandomLevel();
         }
 
@@ -115,18 +149,28 @@ namespace Beshbarmak
             else NewGame();
         }
 
-        int RandomLevel() => SpawnPicker.Pick(catalog.spawnWeights, Random.value);
+        /// <summary>Next dish for the queue: never a third one in a row, only small ones while in danger.</summary>
+        int RandomLevel() => SpawnPicker.Pick(catalog.spawnWeights, Random.value, Current, lastDropped, Danger);
 
         void Discover(int level)
         {
             bool firstInGame = !Discovered[level];
             Discovered[level] = true;
             bool firstEver = Profile.Discover(level);
-            if (firstEver) SaveProfile();
             if (firstInGame && level >= 5)
                 hud.Toast(Loc.T(firstEver ? "newInAlbum" : "newDish"), catalog[level].kz, catalog[level].sprite, 2.2f, false);
             if (level > MaxLevel) MaxLevel = level;
             Stats.maxLevel = Mathf.Max(Stats.maxLevel, level);
+
+            int starsBefore = Profile.TotalStars;
+            int star = Profile.Cook(level);
+            if (star >= 2) hud.Toast(Loc.T("starToast"), $"{catalog[level].kz}  {star}/3", hud.starSprite, 2.2f, false);
+            foreach (int s in Skins.NewlyUnlocked(starsBefore, Profile.TotalStars))
+            {
+                hud.Toast(Loc.T("skinToast"), Loc.T("skin_" + Skins.All[s].id), hud.starSprite, 2.4f, false);
+                sfx.Achievement();
+            }
+            if (firstEver || star > 0) SaveProfile();
         }
 
         float AimFor(float x, int level)
@@ -149,11 +193,37 @@ namespace Beshbarmak
             var b = Spawn(Current, World.U(AimFor(aimX, Current), World.DropY), false);
             b.Rb.linearVelocity = new Vector2(0f, -40f / World.PPU);
             Discover(Current);
+            lastDropped = Current;
             Current = Next;
             Next = RandomLevel();
             cooldown = DropCooldown;
             Dropped++;
+            Swapped = false;
             sfx.Thump(0.16f);
+            if (GuestsEnabled && Guest == null && --guestDropsLeft <= 0) CallGuest();
+            if (Dropped >= SwapTipAfterDrops && Current != Next) TryTip(Tip.Swap);
+        }
+
+        /// <summary>The swap tip appears from this drop on (once there is something worth swapping).</summary>
+        public const int SwapTipAfterDrops = 3;
+
+        /// <summary>Shows a tutorial tip the first time ever; remembered in the profile.</summary>
+        void TryTip(Tip tip)
+        {
+            if (!Profile.SeeTip(tip)) return;
+            hud.ShowTip(tip);
+            SaveProfile();
+        }
+
+        /// <summary>Swaps the dish in hand with the next one; once per drop.</summary>
+        public void Swap()
+        {
+            if (!CanSwap) return;
+            (Current, Next) = (Next, Current);
+            Swapped = true;
+            sfx.Pluck(Sfx.Note(Current), 0f, 0.3f);
+            hud.OnSwap();
+            hud.HideTip(Tip.Swap);
         }
 
         /// <summary>Called by a dish when it touches another dish of the same level.</summary>
@@ -165,6 +235,8 @@ namespace Beshbarmak
             Vector2 pos = (a.Rb.position + b.Rb.position) * 0.5f;
             Vector2 vel = (a.Rb.linearVelocity + b.Rb.linearVelocity) * 0.5f;
             float spin = (a.Rb.angularVelocity + b.Rb.angularVelocity) * 0.5f;
+            fx.Converge(a.visual, pos);
+            fx.Converge(b.visual, pos);
             Remove(a);
             Remove(b);
 
@@ -178,6 +250,7 @@ namespace Beshbarmak
                 Stats.toys++;
                 AddScore(ComboTracker.Apply(catalog.finalMergeScore, combo), pos, level, combo);
                 fx.Burst(pos, r * 1.3f, null, 90);
+                fx.Crumbs(pos, r, 60);
                 fx.Ring(pos, r, 0.7f);
                 hud.Toast(Loc.T("toy"), Loc.T("toySub"), catalog[level].sprite, 2.6f, true);
                 sfx.Toy();
@@ -191,14 +264,25 @@ namespace Beshbarmak
                 nb.Rb.angularVelocity = spin;
                 float r = catalog[up].radius;
                 Stats.made[up]++;
+                StartFeast(up); // before scoring, so the dish that starts the feast already counts double
                 AddScore(ComboTracker.Apply(catalog[up].score, combo), pos, up, combo);
                 fx.Burst(pos, r, catalog[up].color, 14 + level * 3);
+                fx.Crumbs(pos, r, 10 + up * 3);
                 fx.Ring(pos, r, 0.45f);
                 Discover(up);
                 sfx.Merge(up);
-                if (up >= 7) shake.Shake(2f + (up - 6) * 1.5f, 0.25f);
+                if (up >= 5) shake.Shake(1.5f + (up - 4) * 1.3f, 0.2f + up * 0.015f);
+                // neighbours flinch from a big merge
+                if (up >= 6) SquintAround(pos, r * 2.2f, nb);
             }
             CheckProgress();
+        }
+
+        void SquintAround(Vector2 pos, float radiusPx, DishBody except)
+        {
+            float rr = radiusPx / World.PPU;
+            foreach (var d in bodies)
+                if (d != except && !d.Dead && (d.Rb.position - pos).sqrMagnitude < rr * rr) d.Squint();
         }
 
         void Remove(DishBody b)
@@ -208,12 +292,13 @@ namespace Beshbarmak
             Destroy(b.gameObject);
         }
 
-        void AddScore(int value, Vector2 pos, int level, int combo)
+        void AddScore(int value, Vector2 pos, int level, int combo, Color? color = null)
         {
+            if (FeastActive) value *= Feast.Multiplier;
             Score += value;
             Stats.score = Score;
             ScorePulse = 1f;
-            hud.Popup("+" + value, pos, 18f + level * 1.6f, PopupColor);
+            hud.Popup("+" + value, pos, 18f + level * 1.6f, color ?? PopupColor);
             if (combo >= 2)
             {
                 // above the new dish, so it doesn't cover the "+N"
@@ -228,14 +313,15 @@ namespace Beshbarmak
             }
         }
 
-        /// <summary>Unlocks achievements and completes the daily challenge when their goals are reached.</summary>
+        /// <summary>Unlocks achievements and completes daily challenges when their goals are reached.</summary>
         void CheckProgress()
         {
             bool changed = false;
-            if (!Profile.DailyDone(Today) && Daily.IsDone(Stats))
+            for (int i = 0; i < Daily.Length; i++)
             {
-                Profile.CompleteDaily(Today);
-                hud.Toast(Loc.T("dailyToast"), Daily.Describe(catalog), hud.starSprite, 2.6f, false);
+                if (Profile.DailyDone(Today, i) || !Daily[i].IsDone(Stats)) continue;
+                Profile.CompleteDaily(Today, i);
+                hud.Toast(Loc.T("dailyToast"), Daily[i].Describe(catalog), hud.starSprite, 2.6f, false);
                 sfx.Achievement();
                 changed = true;
             }
@@ -252,6 +338,91 @@ namespace Beshbarmak
 
         /// <summary>Hard landing of some dish (called from <see cref="DishBody"/>).</summary>
         public void OnImpact(float speed) => sfx.Impact(speed);
+
+        /// <summary>Album: puts on one of the unlocked kazans.</summary>
+        public void ChooseSkin(int index)
+        {
+            if (!Skins.Unlocked(index, Profile)) return;
+            Profile.skin = index;
+            SaveProfile();
+            if (kazanSkin != null) kazanSkin.Apply(index);
+        }
+
+        // ------------------------------------------------------------------ feast
+
+        void StartFeast(int level)
+        {
+            float d = Feast.Duration(level);
+            if (d <= 0f) return;
+            if (FeastLeft <= 0f)
+            {
+                Stats.feasts++;
+                hud.Toast(Loc.T("feast"), Loc.T("feastSub"), catalog[level].sprite, 2.2f, true);
+                sfx.Achievement();
+                TryTip(Tip.Feast);
+            }
+            FeastLeft = Mathf.Max(FeastLeft, d);
+        }
+
+        // ------------------------------------------------------------------ guests
+
+        void CallGuest()
+        {
+            Guest = GuestOrder.Make(MaxLevel, guestRng);
+            Stats.guestsCome++;
+            hud.GuestArrived();
+            TryTip(Tip.Guest);
+            sfx.Pluck(Sfx.Note(7), 0f, 0.35f);
+            sfx.Pluck(Sfx.Note(9), 0.09f, 0.35f);
+        }
+
+        void GuestGone()
+        {
+            Guest = null;
+            guestDropsLeft = GuestOrder.GapDrops;
+        }
+
+        /// <summary>A dish in the kazan the guest asked for (the highest one), or null.</summary>
+        public DishBody FindServable()
+        {
+            if (Guest == null) return null;
+            DishBody best = null;
+            foreach (var b in bodies)
+                if (!b.Dead && b.Level == Guest.level && GameTime - b.Born > 0.3f && (best == null || b.Rb.position.y > best.Rb.position.y))
+                    best = b;
+            return best;
+        }
+
+        /// <summary>Guest card tapped: hands over a matching dish from the kazan.</summary>
+        public void ServeGuest()
+        {
+            if (Phase != State.Play || Paused || SpoonMode) return;
+            var b = FindServable();
+            if (b == null)
+            {
+                hud.GuestRefused();
+                return;
+            }
+            int level = b.Level;
+            Vector2 pos = b.Rb.position;
+            b.Dead = true;
+            fx.Converge(b.visual, World.U(GuestCardPx.x, GuestCardPx.y));
+            fx.Burst(pos, b.TargetRadiusPx, catalog[level].color, 12);
+            Remove(b);
+            AddScore(GuestOrder.Reward(catalog[level].score), pos, level, 1, GuestColor);
+            sfx.Merge(level);
+            Guest.served++;
+            hud.GuestServed(Guest.Done);
+            hud.HideTip(Tip.Guest);
+            if (Guest.Done)
+            {
+                Stats.guestsServed++;
+                sfx.Achievement();
+                hud.Toast(Loc.T("guestThanks"), Loc.T("guestPleased"), catalog[level].sprite, 2f, false);
+                GuestGone();
+                CheckProgress();
+            }
+        }
 
         // ------------------------------------------------------------------ helpers
 
@@ -294,21 +465,81 @@ namespace Beshbarmak
             sfx.Shake();
         }
 
+        /// <summary>The rescue offered once per game: removes the <see cref="RescueRemoves"/> highest dishes.</summary>
+        public void Rescue()
+        {
+            if (Phase != State.Play) return;
+            var sorted = new List<DishBody>(bodies);
+            sorted.Sort((a, b) => TopPx(a).CompareTo(TopPx(b)));
+            for (int i = 0; i < RescueRemoves && i < sorted.Count; i++)
+            {
+                var b = sorted[i];
+                b.Dead = true;
+                fx.Burst(b.Rb.position, b.TargetRadiusPx, catalog[b.Level].color, 18);
+                fx.Ring(b.Rb.position, b.TargetRadiusPx, 0.4f);
+                Remove(b);
+            }
+            Stats.helpersUsed++;
+            overT = 0f;
+            danger = false;
+            sfx.Spoon();
+            shake.Shake(4f, 0.3f);
+        }
+
+        static float TopPx(DishBody b) => b.TopPx;
+
         // ------------------------------------------------------------------ frame
+
+        /// <summary>Set by the balance bot: the game is stepped by <see cref="SimStep"/> instead of frames.</summary>
+        internal bool SimDriven { get; set; }
 
         void Update()
         {
+            if (SimDriven) return;
             HandleInput();
-            if (!Paused)
+            if (!Paused) Tick(Time.deltaTime);
+            UpdateFieldVisuals();
+        }
+
+        /// <summary>One headless step for the balance bot: grow new dishes, run physics, then the rules.</summary>
+        internal void SimStep(float dt)
+        {
+            if (Paused) return;
+            foreach (var b in bodies) b.Grow(dt);
+            Physics2D.Simulate(dt);
+            Tick(dt);
+        }
+
+        internal void SetProfileForSim(Profile p) => Profile = p;
+
+        /// <summary>The balance bot can switch guests off to measure what they change.</summary>
+        internal bool GuestsEnabled { get; set; } = true;
+
+        void Tick(float dt)
+        {
             {
-                float dt = Time.deltaTime;
                 GameTime += dt;
                 if (cooldown > 0f) cooldown -= dt;
-                if (Phase == State.Play) CheckOver(dt);
+                if (Phase == State.Play)
+                {
+                    FeastLeft = Mathf.Max(0f, FeastLeft - dt);
+                    UpdateGuest(dt);
+                    CheckOver(dt);
+                }
                 else if (Phase == State.Ending) UpdateEnding(dt);
                 ScorePulse = Mathf.Max(0f, ScorePulse - dt * 4f);
             }
-            UpdateFieldVisuals();
+        }
+
+        void UpdateGuest(float dt)
+        {
+            if (Guest == null) return;
+            Guest.timeLeft -= dt;
+            if (Guest.timeLeft > 0f) return;
+            hud.Toast(Loc.T("guestLeft"), catalog[Guest.level].kz, catalog[Guest.level].sprite, 1.6f, false);
+            hud.GuestLeft();
+            Stats.guestsLeft++;
+            GuestGone();
         }
 
         void CheckOver(float dt)
@@ -318,16 +549,27 @@ namespace Beshbarmak
             foreach (var b in bodies)
             {
                 if (GameTime - b.Born < 1f) continue;
-                float top = World.PY(b.Rb.position.y) - b.RadiusPx;
+                float top = TopPx(b);
                 if (top < World.BoxTop) over = true;
-                if (top < World.BoxTop + 60f) danger = true;
+                if (top < World.BoxTop + DangerZone) danger = true;
             }
             overT = over ? overT + dt : Mathf.Max(0f, overT - dt);
-            if (overT > OverDelay) TriggerEnd();
+            if (overT <= OverDelay) return;
+            if (!RescueUsed)
+            {
+                RescueUsed = true;
+                overT = 0f;
+                pressing = false;
+                SpoonMode = false;
+                modals.OpenRescue();
+            }
+            else TriggerEnd();
         }
 
-        void TriggerEnd()
+        /// <summary>Ends the game (also when the rescue is declined).</summary>
+        public void TriggerEnd()
         {
+            if (Phase != State.Play) return;
             Phase = State.Ending;
             SpoonMode = false;
             endTimer = 0.7f;
@@ -361,12 +603,13 @@ namespace Beshbarmak
         void FinishGame()
         {
             Phase = State.Over;
+            int previousBest = Profile.best;
             bool isRecord = Score > Profile.best && Score > 0;
             if (Score > Profile.best) Profile.best = Score;
             Profile.gamesPlayed++;
             CheckProgress();
             SaveProfile();
-            modals.ShowOver(Score, Profile.best, isRecord, MaxLevel);
+            modals.ShowOver(Score, Profile.best, isRecord, MaxLevel, previousBest);
         }
 
         // ------------------------------------------------------------------ input
@@ -403,6 +646,7 @@ namespace Beshbarmak
                 float dt = Time.deltaTime;
                 if (kb.leftArrowKey.isPressed || kb.aKey.isPressed) aimX -= KeyboardAimSpeed * dt;
                 if (kb.rightArrowKey.isPressed || kb.dKey.isPressed) aimX += KeyboardAimSpeed * dt;
+                if (kb.upArrowKey.wasPressedThisFrame || kb.wKey.wasPressedThisFrame) Swap();
                 if (kb.spaceKey.wasPressedThisFrame || kb.enterKey.wasPressedThisFrame || kb.numpadEnterKey.wasPressedThisFrame
                     || kb.downArrowKey.wasPressedThisFrame || kb.sKey.wasPressedThisFrame)
                     Drop();
@@ -454,7 +698,15 @@ namespace Beshbarmak
             dangerLine.color = danger || hot > 0f
                 ? Hex.Rgba(255, 70, 70, 0.45f + 0.5f * Mathf.Abs(Mathf.Sin(GameTime * (6f + hot * 10f))))
                 : new Color(1f, 1f, 1f, 0.22f);
-            dangerLine.transform.localScale = new Vector3(1f, danger ? 1.5f : 1f, 1f);
+            float pulse = Mathf.Abs(Mathf.Sin(GameTime * (6f + hot * 10f)));
+            dangerLine.transform.localScale = new Vector3(1f, danger ? 1.6f + 0.8f * pulse : 1f, 1f);
+            if (dangerGlow != null)
+            {
+                float target = danger || hot > 0f ? (0.25f + 0.35f * hot) * (0.5f + 0.5f * pulse) : 0f;
+                var gc = dangerGlow.color;
+                gc.a = Mathf.MoveTowards(gc.a, target, Time.deltaTime * 3f);
+                dangerGlow.color = gc;
+            }
 
             bool aiming = Phase == State.Play && !SpoonMode;
             aimLine.enabled = stringLine.enabled = hand.enabled = aiming;
@@ -465,7 +717,7 @@ namespace Beshbarmak
             float x = AimFor(aimX, Current);
             float k = cooldown > 0f ? Mathf.Clamp01(1f - cooldown / DropCooldown) : 1f;
 
-            float a0 = World.DropY + r, a1 = World.BoxFloor;
+            float a0 = World.DropY + r, a1 = World.FloorAt(x);
             aimLine.transform.position = World.U(x, (a0 + a1) * 0.5f);
             aimLine.size = new Vector2(aimLine.size.x, (a1 - a0) / World.PPU);
 
@@ -490,7 +742,16 @@ namespace Beshbarmak
         // ------------------------------------------------------------------ test hooks
 
         internal DishBody SpawnForTest(int level, Vector2 pos) => Spawn(level, pos, false);
+        internal IReadOnlyList<DishBody> Bodies => bodies;
+        internal void CallGuestForTest() => CallGuest();
+        internal bool CanDrop => Phase == State.Play && !Paused && !SpoonMode && cooldown <= 0f;
         internal void SetAimForTest(float x) => aimX = x;
         internal int BodyCount => bodies.Count;
+        internal void SetGuestForTest(int level, int need) => Guest = new GuestOrder { level = level, need = need, timeLeft = GuestOrder.Patience };
+        internal void SetQueueForTest(int current, int next)
+        {
+            Current = current;
+            Next = next;
+        }
     }
 }

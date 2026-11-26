@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Text;
@@ -74,7 +75,7 @@ namespace Beshbarmak.EditorTools
                 "Большие пельмени на пару", "Буға пісірілген етті тағам", "Big steamed dumplings",
                 "Манты готовят на пару в многоярусной кастрюле и едят руками.",
                 "Мәнтіні көп қабатты қазанда буға пісіріп, қолмен жейді.",
-                "Manty are steamed in a tall multi-tier pot and eaten by hand.", "#f6eddc"),
+                "Manty are steamed in a tall multi-tier pot and eaten by hand.", "#efd598"),
             new("Шелпек", "Шельпек", "Shelpek",
                 "Тонкие лепёшки, жаренные в масле", "Майға пісірілген жұқа нан", "Thin flatbreads fried in oil",
                 "По обычаю «жеті шелпек» пекут семь лепёшек в память о предках.",
@@ -84,17 +85,17 @@ namespace Beshbarmak.EditorTools
                 "Колбаса из конины — деликатес", "Жылқы етінен жасалған шұжық", "Horse-meat sausage, a delicacy",
                 "Казы делают из рёберного мяса конины вместе с жиром — это почётное угощение для гостей.",
                 "Қазыны жылқының қабырға етінен майымен бірге жасайды — бұл қонаққа арналған құрметті ас.",
-                "Kazy is made from horse rib meat with its fat — an honoured treat for guests.", "#c24d55"),
+                "Kazy is made from horse rib meat with its fat — an honoured treat for guests.", "#b5785e"),
             new("Лағман", "Лагман", "Lagman",
                 "Лапша с мясом и овощами", "Етті, көкөністі кеспе", "Noodles with meat and vegetables",
                 "Тесто для лагмана не раскатывают, а вытягивают руками в длинную тонкую лапшу.",
                 "Лағманның қамырын жаймайды, қолмен созып, ұзын жіңішке кеспе жасайды.",
-                "Lagman dough isn't rolled out — it's stretched by hand into long thin noodles.", "#e0763a"),
-            new("Палау", "Плов", "Palau",
-                "Рис с мясом, морковью и чесноком", "Күріш, ет, сәбіз және сарымсақ", "Rice with meat, carrots and garlic",
-                "Плов готовят на огне в большом казане — его варят на свадьбы и большие праздники.",
-                "Палауды үлкен қазанда отқа пісіреді — оны той мен мерекелерге дайындайды.",
-                "Palau is cooked over a fire in a big kazan for weddings and big celebrations.", "#f0b055"),
+                "Lagman dough isn't rolled out — it's stretched by hand into long thin noodles.", "#e2c27f"),
+            new("Қуырдақ", "Куырдак", "Kuyrdak",
+                "Жаркое из мяса, печени и картофеля", "Ет, бауыр және картоптан қуырылған тағам", "Fried meat, liver and potatoes",
+                "Куырдак жарят в казане сразу после забоя скота — из свежего мяса, печени и сердца.",
+                "Қуырдақты мал сойылған соң бірден қазанда жас ет, бауыр мен жүректен қуырады.",
+                "Kuyrdak is fried in a kazan right after slaughter — from fresh meat, liver and heart.", "#c98a4b"),
             new("Шақ-шақ", "Чак-чак", "Shak-shak",
                 "Сладость из теста в мёду", "Балға батырылған тәтті", "Fried dough sweet in honey",
                 "Чак-чак пришёл из татарской кухни; на свадьбах его подают горкой, политой мёдом.",
@@ -106,8 +107,8 @@ namespace Beshbarmak.EditorTools
                 "«Бешбармақ» — «бес саусақ» деген сөз: оны қолмен жейді, ал басты ең құрметті қонаққа тартады.",
                 "'Beshbarmak' means 'five fingers': it's eaten by hand, and the sheep's head goes to the most honoured guest.", "#f2c448"),
         };
-        static readonly float[] Radii = { 14, 19, 25, 32, 40, 49, 58, 68, 80, 94, 110 };
-        static readonly int[] Scores = { 1, 3, 6, 10, 15, 21, 28, 36, 45, 55, 66 };
+        static readonly float[] Radii = { 17, 23, 30, 38, 48, 59, 70, 78, 88, 102, 118 };
+        static readonly int[] Scores = { 1, 3, 6, 10, 16, 25, 38, 56, 80, 115, 160 };
 
         [MenuItem("Beshbarmak/Rebuild Game Scene")]
         public static void RebuildAll()
@@ -282,6 +283,9 @@ namespace Beshbarmak.EditorTools
                 d.factEn = Fill(d.factEn, t.fEn);
                 if (d.sprite == null) d.sprite = AssetDatabase.LoadAssetAtPath<Sprite>($"{DishDir}/dish_{i:00}.png");
                 if (d.blinkSprite == null) d.blinkSprite = AssetDatabase.LoadAssetAtPath<Sprite>($"{DishDir}/dishblink_{i:00}.png");
+                if (d.scaredSprite == null) d.scaredSprite = AssetDatabase.LoadAssetAtPath<Sprite>($"{DishDir}/dishscared_{i:00}.png");
+                if (d.squintSprite == null) d.squintSprite = AssetDatabase.LoadAssetAtPath<Sprite>($"{DishDir}/dishsquint_{i:00}.png");
+                if (d.happySprite == null) d.happySprite = AssetDatabase.LoadAssetAtPath<Sprite>($"{DishDir}/dishhappy_{i:00}.png");
             }
             EditorUtility.SetDirty(cat);
             return cat;
@@ -292,7 +296,13 @@ namespace Beshbarmak.EditorTools
         static DishBody EnsureDishPrefab(PhysicsMaterial2D phys)
         {
             var existing = AssetDatabase.LoadAssetAtPath<DishBody>(PrefabPath);
-            if (existing != null && existing.squash != null) return existing;
+            if (existing != null && existing.squash != null)
+            {
+                var poly = existing.GetComponent<PolygonCollider2D>();
+                if (poly == null || poly.sharedMaterial == null || existing.GetComponent<CircleCollider2D>() != null)
+                    UpgradeToPolygon(phys);
+                return AssetDatabase.LoadAssetAtPath<DishBody>(PrefabPath);
+            }
             if (existing != null) AssetDatabase.DeleteAsset(PrefabPath); // older layout without the squash pivot
             Directory.CreateDirectory(Path.GetDirectoryName(PrefabPath));
 
@@ -301,8 +311,7 @@ namespace Beshbarmak.EditorTools
             rb.interpolation = RigidbodyInterpolation2D.Interpolate;
             rb.angularDamping = 0.3f;
             rb.useAutoMass = true;
-            var col = go.AddComponent<CircleCollider2D>();
-            col.radius = 0.5f;
+            var col = go.AddComponent<PolygonCollider2D>(); // path is set per dish from its sprite
             col.sharedMaterial = phys;
             var squash = new GameObject("Squash").transform;
             squash.SetParent(go.transform, false);
@@ -317,6 +326,21 @@ namespace Beshbarmak.EditorTools
             var prefab = PrefabUtility.SaveAsPrefabAsset(go, PrefabPath);
             Object.DestroyImmediate(go);
             return prefab.GetComponent<DishBody>();
+        }
+
+        /// <summary>Older prefab with a circle collider: swap it for a polygon in place (keeps the GUID).</summary>
+        static void UpgradeToPolygon(PhysicsMaterial2D phys)
+        {
+            var root = PrefabUtility.LoadPrefabContents(PrefabPath);
+            try
+            {
+                foreach (var c in root.GetComponents<CircleCollider2D>()) Object.DestroyImmediate(c);
+                var col = root.GetComponent<PolygonCollider2D>();
+                if (col == null) col = root.AddComponent<PolygonCollider2D>();
+                col.sharedMaterial = phys;
+                PrefabUtility.SaveAsPrefabAsset(root, PrefabPath);
+            }
+            finally { PrefabUtility.UnloadPrefabContents(root); }
         }
 
         static void ConfigureProject()
@@ -365,16 +389,26 @@ namespace Beshbarmak.EditorTools
             float floorY = World.UY(World.BoxFloor);
             Box("Left", walls, new Vector2(World.UX(World.BoxL) - 0.5f, floorY + 9.5f), new Vector2(1f, 21f), phys);
             Box("Right", walls, new Vector2(World.UX(World.BoxR) + 0.5f, floorY + 9.5f), new Vector2(1f, 21f), phys);
-            Box("Floor", walls, new Vector2(0f, floorY - 0.5f), new Vector2(12f, 1f), phys);
+            Bowl(walls, phys);
 
             // Dynamic field visuals
             var danger = Tiled("DangerLine", null, Spr("dash_h"), 5, World.U(260f, World.BoxTop), new Vector2((World.BoxR - World.BoxL) / World.PPU, 0.02f));
+            var dangerGlow = Sr("DangerGlow", null, Spr("glow_v"), 4, World.U(260f, World.BoxTop + 22f), new Color(1f, 0.25f, 0.25f, 0f));
+            dangerGlow.transform.localScale = new Vector3((World.BoxR - World.BoxL) / World.PPU / 0.02f, 0.44f / 0.16f, 1f);
             var aim = Tiled("AimLine", null, Spr("dash_v"), 6, World.U(260f, 500f), new Vector2(0.02f, 4f));
             aim.color = new Color(1f, 1f, 1f, 0.28f);
             var str = Sr("String", null, Spr("white"), 7, World.U(260f, 138f), Hex.Rgba(255, 214, 90, 0.8f));
             var hand = Sr("Hand", null, Spr("hand"), 8, World.U(260f, World.RailY));
             var held = Sr("HeldDish", null, catalog[0].sprite, 9, World.U(260f, World.DropY));
             var dishes = new GameObject("Dishes").transform;
+
+            // Colour of the kazan's inside (album skins), over the baked frame and under the dishes
+            var skinGo = new GameObject("KazanSkin", typeof(MeshFilter), typeof(MeshRenderer));
+            var skinMr = skinGo.GetComponent<MeshRenderer>();
+            skinMr.sharedMaterial = lineMat;
+            skinMr.sortingOrder = -49;
+            skinMr.enabled = false;
+            var kazanSkin = skinGo.AddComponent<KazanSkin>();
 
             // Systems
             var fx = new GameObject("Fx").AddComponent<Fx>();
@@ -425,10 +459,12 @@ namespace Beshbarmak.EditorTools
             game.hud = hud;
             game.modals = modals;
             game.dangerLine = danger;
+            game.dangerGlow = dangerGlow;
             game.aimLine = aim;
             game.stringLine = str;
             game.hand = hand;
             game.held = held;
+            game.kazanSkin = kazanSkin;
 
             Directory.CreateDirectory(Path.GetDirectoryName(ScenePath));
             EditorSceneManager.SaveScene(scene, ScenePath);
@@ -444,14 +480,24 @@ namespace Beshbarmak.EditorTools
             frame.sizeDelta = new Vector2(World.W, World.H);
             var hud = frame.gameObject.AddComponent<Hud>();
 
-            At(Txt(frame, "ScoreLabel", black, 13, Cream, key: "score"), 86, 32, 140, 20);
+            hud.scoreLabel = At(Txt(frame, "ScoreLabel", black, 13, Cream, Loc.T("score")), 86, 32, 140, 20);
             hud.scoreValue = At(Txt(frame, "ScoreValue", black, 32, Color.white, "0"), 86, 66, 140, 40);
             hud.bestText = At(Txt(frame, "Best", bold, 12, Hex.Rgba(255, 236, 180, 0.85f), "Рекорд: 0"), 86, 93, 140, 18);
+            // The whole "next" panel is a button: tap to swap the dish in hand with the next one
+            var nextButton = At(Img(frame, "NextButton", null, Color.clear, raycast: true), 434, 64, 136, 84);
+            var nextFx = MakeButton(nextButton.gameObject, hud.OnNextClick);
+            nextFx.hoverScale = 1f;
+            nextFx.pressScale = 1f;
             At(Txt(frame, "NextLabel", black, 13, Cream, key: "next"), 434, 32, 140, 20);
-            hud.nextIcon = At(Img(frame, "NextIcon", catalog[0].sprite), 434, 70, 24, 24);
+            hud.nextGlow = At(Img(frame, "NextGlow", Spr("circle")), 434, 66, 64, 64);
+            hud.nextGlow.enabled = false;
+            hud.nextIcon = At(Img(frame, "NextIcon", catalog[0].sprite), 434, 66, 24, 24);
+            hud.swapHint = At(Txt(frame, "SwapHint", bold, 10, Cream, key: "swapHint"), 434, 98, 140, 14);
 
             // Dish chain along the bottom (silhouettes until discovered), helpers on both ends
             var chain = Stretch(Rt("Chain", frame));
+            hud.chainGroup = chain.gameObject.AddComponent<CanvasGroup>();
+            hud.chainGroup.blocksRaycasts = false;
             hud.chainGlow = At(Img(chain, "Glow", Spr("circle")), 0, 887, 30, 30);
             int n = catalog.Count;
             var ds = new float[n];
@@ -464,6 +510,8 @@ namespace Beshbarmak.EditorTools
                 hud.chainIcons[i] = At(Img(chain, $"Dish{i:00}", catalog[i].sprite), x + ds[i] / 2f, 887, ds[i], ds[i]);
                 x += ds[i] + 5f;
             }
+
+            BuildGuestCard(frame, hud, catalog, black);
 
             hud.spoonActive = At(Img(frame, "SpoonActive", Spr("circle")), 47, 887, 60, 60);
             (hud.spoonButton, hud.spoonCount, hud.spoonBadge) = HelperButton(frame, "SpoonButton", 47, Spr("icon_spoon"), black, hud.OnSpoonClick);
@@ -489,6 +537,28 @@ namespace Beshbarmak.EditorTools
             hud.toastName.fontSizeMax = 24;
             hud.starSprite = Spr("star_on");
 
+            // Tutorial tip: a gold bubble and a bobbing arrow, shown once per mechanic
+            var tips = Stretch(Rt("Tips", frame));
+            hud.tipGroup = tips.gameObject.AddComponent<CanvasGroup>();
+            hud.tipGroup.blocksRaycasts = false;
+            hud.tipGroup.interactable = false;
+            var bubble = Img(tips, "Bubble", Spr("badge"), sliced: true);
+            var brt = bubble.rectTransform;
+            brt.anchorMin = brt.anchorMax = new Vector2(0f, 1f);
+            brt.pivot = new Vector2(0.5f, 0.5f);
+            var bl = bubble.gameObject.AddComponent<HorizontalLayoutGroup>();
+            bl.padding = new RectOffset(20, 20, 8, 10);
+            bl.childAlignment = TextAnchor.MiddleCenter;
+            bl.childControlWidth = bl.childControlHeight = true;
+            bl.childForceExpandWidth = bl.childForceExpandHeight = false;
+            var bf = bubble.gameObject.AddComponent<ContentSizeFitter>();
+            bf.horizontalFit = bf.verticalFit = ContentSizeFitter.FitMode.PreferredSize;
+            hud.tipText = Txt(bubble.transform, "Text", black, 17, Color.white, "");
+            Le(hud.tipText);
+            hud.tipRoot = brt;
+            hud.tipArrow = At(Img(tips, "Arrow", Spr("arrow")), 260, 836, 26, 32).rectTransform;
+            tips.gameObject.SetActive(false);
+
             // Round buttons under the title
             hud.soundIcon = IconButton(frame, "SoundButton", 178f, Spr("icon_sound_on"), hud.OnSoundClick);
             hud.soundOnSprite = Spr("icon_sound_on");
@@ -498,6 +568,36 @@ namespace Beshbarmak.EditorTools
             hud.langLabel = TextButton(frame, "LangButton", 301f, Loc.T("langBtn"), 11, black, hud.OnLangClick);
             IconButton(frame, "RestartButton", 342f, Spr("icon_restart"), hud.OnRestartClick);
             return hud;
+        }
+
+        /// <summary>Guest asking for a dish: shown over the dish chain in the bottom panel; tap to serve.</summary>
+        static void BuildGuestCard(RectTransform frame, Hud hud, DishCatalog catalog, TMP_FontAsset black)
+        {
+            var button = At(Img(frame, "Guest", null, Color.clear, raycast: true), 260, 887, 356, 64);
+            hud.guestGroup = button.gameObject.AddComponent<CanvasGroup>();
+            hud.guestGroup.alpha = 0f;
+            hud.guestGroup.blocksRaycasts = false;
+            var fx = MakeButton(button.gameObject, hud.OnGuestClick);
+            fx.hoverScale = 1.02f;
+            fx.pressScale = 0.97f;
+
+            var card = Centered(Img(button.transform, "Card", Spr("card"), sliced: true), Vector2.zero, new Vector2(356f, 62f), 0.5f);
+            card.pixelsPerUnitMultiplier = 2f; // thinner gold border than on the big dialogs
+            hud.guestCard = card;
+            hud.guestRoot = card.rectTransform;
+            hud.guestFace = Centered(Img(card.transform, "Apa", Spr("guest_wait")), new Vector2(-143f, 2f), new Vector2(66f, 66f), 0.5f);
+            hud.guestWaitSprite = Spr("guest_wait");
+            hud.guestHappySprite = Spr("guest_happy");
+            hud.guestSadSprite = Spr("guest_sad");
+            hud.guestTitle = Centered(Txt(card.transform, "Title", black, 15, Ink, Loc.T("guest"), align: TextAlignmentOptions.Left),
+                new Vector2(-104f, 10f), new Vector2(180f, 24f), 0f);
+            var timerBg = Centered(Img(card.transform, "Timer", Spr("slider_bg"), sliced: true), new Vector2(-104f, -13f), new Vector2(170f, 10f), 0f);
+            var fill = Img(timerBg.transform, "Fill", Spr("slider_fill"), sliced: true);
+            Stretch(fill.rectTransform);
+            hud.guestTimer = fill.rectTransform;
+            hud.guestIcon = Centered(Img(card.transform, "Dish", catalog[3].sprite), new Vector2(96f, 0f), new Vector2(52f, 52f), 0.5f);
+            hud.guestCount = Centered(Txt(card.transform, "Count", black, 22, Ink, "×1"), new Vector2(146f, 0f), new Vector2(50f, 30f), 0.5f);
+            card.gameObject.SetActive(false);
         }
 
         static (CanvasGroup, TMP_Text, RectTransform) HelperButton(RectTransform frame, string name, float x, Sprite icon, TMP_FontAsset font, UnityAction onClick)
@@ -519,9 +619,11 @@ namespace Beshbarmak.EditorTools
             CardText(oc, "Title", black, 28, TitleCol, key: "over");
             CardText(oc, "BiggestLabel", bold, 14, Ink.A(0.7f), key: "biggest");
             modals.overIcon = Img(oc, "Icon", catalog[catalog.MaxLevel].sprite);
-            Le(modals.overIcon, minW: 110, minH: 110, prefW: 110, prefH: 110);
+            Le(modals.overIcon, minW: 90, minH: 90, prefW: 90, prefH: 90);
             modals.overDish = CardText(oc, "Dish", black, 20, Ink, "Бешбармақ");
             modals.overDishSub = CardText(oc, "DishTranslation", bold, 13, Ink.A(0.65f), "Бешбармак");
+            modals.overFact = CardText(oc, "Fact", bold, 12, Ink.A(0.8f), "");
+            modals.overFact.fontStyle = FontStyles.Italic;
             CardText(oc, "ScoreLabel", bold, 14, Ink.A(0.7f), key: "yourScore");
             modals.overScore = CardText(oc, "Score", black, 52, Ink, "0");
             var badge = Img(oc, "Record", Spr("badge"), sliced: true);
@@ -532,7 +634,26 @@ namespace Beshbarmak.EditorTools
             Txt(badge.transform, "Label", black, 15, Color.white, key: "record");
             modals.overRecord = badge.gameObject;
             modals.overBest = CardText(oc, "Best", bold, 14, Ink.A(0.7f), "Рекорд: 0");
+            modals.overToRecord = CardText(oc, "ToRecord", black, 14, TitleCol, "");
+            modals.overStats = CardText(oc, "Stats", bold, 13, Ink.A(0.75f), "");
             modals.overDaily = CardText(oc, "Daily", bold, 13, Ink.A(0.85f), "");
+            modals.overDaily.alignment = TextAlignmentOptions.Left;
+
+            // Closest locked achievement with a progress bar
+            var near = Rt("Nearest", oc);
+            var nv = near.gameObject.AddComponent<VerticalLayoutGroup>();
+            nv.spacing = 3;
+            nv.childControlWidth = nv.childControlHeight = true;
+            nv.childForceExpandWidth = true;
+            nv.childForceExpandHeight = false;
+            Le(near, flexW: 1);
+            modals.overNearestText = Txt(near, "Text", bold, 13, Ink, "", align: TextAlignmentOptions.Left, wrap: true);
+            var bar = Img(near, "Bar", Spr("slider_bg"), sliced: true);
+            Le(bar, minH: 10, prefH: 10, flexW: 1);
+            var barFill = Img(bar.transform, "Fill", Spr("slider_fill"), sliced: true);
+            Stretch(barFill.rectTransform);
+            modals.overNearestFill = barFill.rectTransform;
+            modals.overNearest = near.gameObject;
             Spacer(oc, 6);
             Cta(oc, "AgainButton", "cta_teal", "again", black, modals.OnAgain);
             modals.over = over;
@@ -599,9 +720,26 @@ namespace Beshbarmak.EditorTools
             Cta(sc, "DoneButton", "cta_teal", "done", black, modals.OnSoundClose);
             modals.sound = sound;
 
+            // Rescue: offered once per game when the kazan overflows
+            var (rescue, rc) = ModalShell(canvas, "RescueModal", 400, modals, false);
+            CardText(rc, "Title", black, 26, TitleCol, key: "rescueTitle");
+            var rescueIcon = Img(rc, "Apa", Spr("guest_happy"));
+            Le(rescueIcon, minW: 104, minH: 104, prefW: 104, prefH: 104);
+            CardText(rc, "Text", bold, 15, Ink, key: "rescueText");
+            Spacer(rc, 8);
+            var rb = Rt("Buttons", rc);
+            var rh = rb.gameObject.AddComponent<HorizontalLayoutGroup>();
+            rh.spacing = 14;
+            rh.childAlignment = TextAnchor.MiddleCenter;
+            rh.childControlWidth = rh.childControlHeight = true;
+            rh.childForceExpandWidth = rh.childForceExpandHeight = false;
+            Cta(rb, "YesButton", "cta_teal", "rescueYes", black, modals.OnRescueYes);
+            Cta(rb, "NoButton", "cta_gold", "rescueNo", black, modals.OnRescueNo);
+            modals.rescue = rescue;
+
             modals.album = BuildAlbum(canvas, modals, game, catalog, black, bold);
 
-            foreach (var m in new[] { over, help, confirm, sound, modals.album }) m.gameObject.SetActive(false);
+            foreach (var m in new[] { over, help, confirm, sound, rescue, modals.album }) m.gameObject.SetActive(false);
         }
 
         static Modal BuildAlbum(Transform canvas, Modals modals, GameController game, DishCatalog catalog, TMP_FontAsset black, TMP_FontAsset bold)
@@ -611,6 +749,7 @@ namespace Beshbarmak.EditorTools
             view.game = game;
             modals.albumView = view;
             view.title = CardText(ac, "Title", black, 26, TitleCol, "Альбом");
+            view.starsText = CardText(ac, "Stars", bold, 14, Ink.A(0.75f), "");
 
             // Scrollable content
             var scrollRt = Rt("Scroll", ac);
@@ -642,8 +781,7 @@ namespace Beshbarmak.EditorTools
 
             // Daily challenge
             var daily = Panel(content, "Daily", new RectOffset(12, 12, 8, 10), 2);
-            view.dailyLabel = Txt(daily, "Label", black, 15, TitleCol, "", align: TextAlignmentOptions.Left);
-            view.dailyText = Txt(daily, "Text", bold, 15, Ink, "", align: TextAlignmentOptions.Left, wrap: true);
+            view.dailyText = Txt(daily, "Text", bold, 14, Ink, "", align: TextAlignmentOptions.Left, wrap: true);
             view.dailyStatus = Txt(daily, "Status", bold, 12, Ink.A(0.75f), "", align: TextAlignmentOptions.Left, wrap: true);
 
             // Grid of dishes
@@ -657,6 +795,7 @@ namespace Beshbarmak.EditorTools
             view.cells = new Image[catalog.Count];
             view.cellIcons = new Image[catalog.Count];
             view.cellNames = new TMP_Text[catalog.Count];
+            view.cellStars = new Image[catalog.Count * 3];
             for (int i = 0; i < catalog.Count; i++)
             {
                 var cell = Img(grid, $"Dish{i:00}", Spr("item"), raycast: true, sliced: true);
@@ -671,14 +810,23 @@ namespace Beshbarmak.EditorTools
                 var icon = Img(cell.transform, "Icon", catalog[i].sprite);
                 var irt = icon.rectTransform;
                 irt.anchorMin = irt.anchorMax = irt.pivot = new Vector2(0.5f, 1f);
-                irt.anchoredPosition = new Vector2(0f, -6f);
-                irt.sizeDelta = new Vector2(58f, 58f);
+                irt.anchoredPosition = new Vector2(0f, -4f);
+                irt.sizeDelta = new Vector2(50f, 50f);
+                for (int k = 0; k < 3; k++)
+                {
+                    var star = Img(cell.transform, $"Star{k}", Spr("star_off"));
+                    var srt = star.rectTransform;
+                    srt.anchorMin = srt.anchorMax = srt.pivot = new Vector2(0.5f, 0f);
+                    srt.anchoredPosition = new Vector2((k - 1) * 15f, 24f);
+                    srt.sizeDelta = new Vector2(13f, 13f);
+                    view.cellStars[i * 3 + k] = star;
+                }
                 var label = Txt(cell.transform, "Name", black, 12, Ink, catalog[i].kz);
                 var lrt = label.rectTransform;
                 lrt.anchorMin = new Vector2(0f, 0f);
                 lrt.anchorMax = new Vector2(1f, 0f);
                 lrt.pivot = new Vector2(0.5f, 0f);
-                lrt.anchoredPosition = new Vector2(0f, 6f);
+                lrt.anchoredPosition = new Vector2(0f, 4f);
                 lrt.sizeDelta = new Vector2(-6f, 18f);
                 label.enableAutoSizing = true;
                 label.fontSizeMin = 9;
@@ -707,8 +855,45 @@ namespace Beshbarmak.EditorTools
             Le(col, flexW: 1);
             view.detailName = Txt(col, "Name", black, 17, Ink, "", align: TextAlignmentOptions.Left, wrap: true);
             view.detailDesc = Txt(col, "Description", bold, 13, Ink.A(0.75f), "", align: TextAlignmentOptions.Left, wrap: true);
+            view.detailCooked = Txt(col, "Cooked", black, 12, TitleCol, "", align: TextAlignmentOptions.Left, wrap: true);
             view.detailFact = Txt(col, "Fact", bold, 14, Ink, "", align: TextAlignmentOptions.Left, wrap: true);
             view.detailFact.fontStyle = FontStyles.Italic;
+
+            // Kazans unlocked by album stars
+            view.skinsTitle = Txt(content, "KazansTitle", black, 18, TitleCol, "");
+            var skins = Rt("Kazans", content);
+            var sg = skins.gameObject.AddComponent<GridLayoutGroup>();
+            sg.cellSize = new Vector2(96f, 84f);
+            sg.spacing = new Vector2(6f, 6f);
+            sg.constraint = GridLayoutGroup.Constraint.FixedColumnCount;
+            sg.constraintCount = 4;
+            sg.childAlignment = TextAnchor.UpperCenter;
+            int sn = Skins.All.Length;
+            view.skinCells = new Image[sn];
+            view.skinSwatches = new Image[sn];
+            view.skinNames = new TMP_Text[sn];
+            view.skinStatus = new TMP_Text[sn];
+            for (int i = 0; i < sn; i++)
+            {
+                var cell = Img(skins, "Kazan_" + Skins.All[i].id, Spr("item"), raycast: true, sliced: true);
+                var b = cell.gameObject.AddComponent<Button>();
+                b.transition = Selectable.Transition.None;
+                b.navigation = new Navigation { mode = Navigation.Mode.None };
+                UnityEventTools.AddIntPersistentListener(b.onClick, view.SelectSkin, i);
+                var cfx = cell.gameObject.AddComponent<UIButtonFx>();
+                cfx.hoverScale = 1.04f;
+                cfx.pressScale = 0.96f;
+
+                var sw = Img(cell.transform, "Swatch", Spr("circle"));
+                var swr = sw.rectTransform;
+                swr.anchorMin = swr.anchorMax = swr.pivot = new Vector2(0.5f, 1f);
+                swr.anchoredPosition = new Vector2(0f, -6f);
+                swr.sizeDelta = new Vector2(38f, 38f);
+                view.skinSwatches[i] = sw;
+                view.skinNames[i] = BottomLabel(Txt(cell.transform, "Name", black, 12, Ink, ""), 20f, 16f);
+                view.skinStatus[i] = BottomLabel(Txt(cell.transform, "Status", bold, 10, Ink.A(0.7f), ""), 5f, 14f);
+                view.skinCells[i] = cell;
+            }
 
             // Achievements
             view.achievementsTitle = Txt(content, "AchievementsTitle", black, 18, TitleCol, "");
@@ -744,6 +929,20 @@ namespace Beshbarmak.EditorTools
             return album;
         }
 
+        static TMP_Text BottomLabel(TMP_Text t, float y, float h)
+        {
+            var rt = t.rectTransform;
+            rt.anchorMin = new Vector2(0f, 0f);
+            rt.anchorMax = new Vector2(1f, 0f);
+            rt.pivot = new Vector2(0.5f, 0f);
+            rt.anchoredPosition = new Vector2(0f, y);
+            rt.sizeDelta = new Vector2(-6f, h);
+            t.enableAutoSizing = true;
+            t.fontSizeMin = 8;
+            t.fontSizeMax = t.fontSize;
+            return t;
+        }
+
         // ================================================================== helpers: world
 
         static Sprite Spr(string name) => AssetDatabase.LoadAssetAtPath<Sprite>($"{SprDir}/{name}.png");
@@ -767,6 +966,25 @@ namespace Beshbarmak.EditorTools
             sr.tileMode = SpriteTileMode.Continuous;
             sr.size = size;
             return sr;
+        }
+
+        /// <summary>Solid oval bottom of the kazan: the half-ellipse from World, filled down to below the floor.</summary>
+        static void Bowl(Transform parent, PhysicsMaterial2D mat)
+        {
+            var go = new GameObject("Bowl");
+            go.transform.SetParent(parent, false);
+            const int segments = 48;
+            var pts = new List<Vector2>();
+            for (int i = 0; i <= segments; i++)
+            {
+                float t = Mathf.PI * (1f - (float)i / segments);
+                pts.Add(World.U(World.BowlCX + World.BowlA * Mathf.Cos(t), World.BowlCY + World.BowlDepth * Mathf.Sin(t)));
+            }
+            pts.Add(World.U(World.BoxR, World.BoxFloor + 100f));
+            pts.Add(World.U(World.BoxL, World.BoxFloor + 100f));
+            var poly = go.AddComponent<PolygonCollider2D>();
+            poly.SetPath(0, pts);
+            poly.sharedMaterial = mat;
         }
 
         static void Box(string name, Transform parent, Vector2 center, Vector2 size, PhysicsMaterial2D mat)
