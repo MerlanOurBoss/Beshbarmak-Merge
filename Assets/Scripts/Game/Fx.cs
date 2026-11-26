@@ -3,13 +3,24 @@ using UnityEngine;
 
 namespace Beshbarmak
 {
-    /// <summary>Confetti bursts (one shared particle system) and expanding rings on merges.</summary>
+    /// <summary>
+    /// Confetti bursts and gold crumbs (one shared particle system), expanding rings, and "ghosts" of
+    /// merged dishes flying into each other.
+    /// </summary>
     public class Fx : MonoBehaviour
     {
         public Material particleMaterial;
         public Material lineMaterial;
         public int particleSortingOrder = 30;
         public int ringSortingOrder = 20;
+        public int ghostSortingOrder = 9; // under the dishes, so the new dish pops on top
+
+        public const float ConvergeTime = 0.09f;
+
+        static readonly Color[] Gold =
+        {
+            Hex.C("#f2c448"), Hex.C("#ffe27a"), Hex.C("#e0a91f"), Hex.C("#fff3b0"),
+        };
 
         static readonly Color[] Confetti =
         {
@@ -25,9 +36,18 @@ namespace Beshbarmak
             public float radiusPx, t, life;
         }
 
+        class GhostAnim
+        {
+            public SpriteRenderer sr;
+            public Vector3 from, to, scale;
+            public float t;
+        }
+
         ParticleSystem particles;
         readonly List<RingAnim> rings = new();
         readonly Stack<LineRenderer> linePool = new();
+        readonly List<GhostAnim> ghosts = new();
+        readonly Stack<SpriteRenderer> ghostPool = new();
 
         void Awake() => BuildParticles();
 
@@ -97,6 +117,45 @@ namespace Beshbarmak
             }
         }
 
+        /// <summary>
+        /// Gold crumbs and bright sparks flying out of a merge: smaller and faster than confetti.
+        /// </summary>
+        public void Crumbs(Vector2 pos, float radiusPx, int count)
+        {
+            var ep = new ParticleSystem.EmitParams();
+            for (int i = 0; i < count; i++)
+            {
+                bool spark = i % 3 == 0;
+                float a = Random.value * Mathf.PI * 2f;
+                float sp = (spark ? 380f : 200f) + Random.value * 300f;
+                float ca = Mathf.Cos(a), sa = Mathf.Sin(a);
+                ep.position = new Vector3(pos.x + ca * radiusPx * 0.35f / World.PPU, pos.y + sa * radiusPx * 0.35f / World.PPU, 0f);
+                ep.velocity = new Vector3(ca * sp, sa * sp + 150f, 0f) / World.PPU;
+                ep.startSize = (spark ? 2.5f + Random.value * 2f : 3.5f + Random.value * 3f) * (1f + radiusPx / 120f) / World.PPU;
+                ep.startLifetime = spark ? 0.25f + Random.value * 0.2f : 0.55f + Random.value * 0.4f;
+                ep.startColor = spark ? Color.white : Gold[i % Gold.Length];
+                particles.Emit(ep, 1);
+            }
+        }
+
+        /// <summary>
+        /// A copy of a merged dish that flies to <paramref name="to"/> and shrinks, so the two dishes
+        /// look like they jump into each other. Purely visual; the physical bodies are already gone.
+        /// </summary>
+        public void Converge(SpriteRenderer source, Vector2 to)
+        {
+            if (source == null || source.sprite == null) return;
+            var sr = ghostPool.Count > 0 ? ghostPool.Pop() : NewGhost();
+            sr.gameObject.SetActive(true);
+            sr.sprite = source.sprite;
+            sr.color = Color.white;
+            sr.transform.rotation = source.transform.rotation;
+            var g = new GhostAnim { sr = sr, from = source.transform.position, to = to, scale = source.transform.lossyScale };
+            g.from.z = 0f;
+            ghosts.Add(g);
+            UpdateGhost(g);
+        }
+
         public void Ring(Vector2 pos, float radiusPx, float life)
         {
             var line = linePool.Count > 0 ? linePool.Pop() : NewLine();
@@ -111,6 +170,8 @@ namespace Beshbarmak
             if (particles != null) particles.Clear();
             foreach (var r in rings) Release(r.line);
             rings.Clear();
+            foreach (var g in ghosts) ReleaseGhost(g.sr);
+            ghosts.Clear();
         }
 
         void Update()
@@ -127,6 +188,41 @@ namespace Beshbarmak
                 }
                 else UpdateRing(r);
             }
+            for (int i = ghosts.Count - 1; i >= 0; i--)
+            {
+                var g = ghosts[i];
+                g.t += dt;
+                if (g.t >= ConvergeTime)
+                {
+                    ReleaseGhost(g.sr);
+                    ghosts.RemoveAt(i);
+                }
+                else UpdateGhost(g);
+            }
+        }
+
+        static void UpdateGhost(GhostAnim g)
+        {
+            float k = Mathf.Clamp01(g.t / ConvergeTime);
+            float e = k * k; // accelerates into the centre
+            g.sr.transform.position = Vector3.Lerp(g.from, g.to, e);
+            g.sr.transform.localScale = g.scale * (1f - 0.45f * e);
+            g.sr.color = new Color(1f, 1f, 1f, 1f - 0.6f * k);
+        }
+
+        SpriteRenderer NewGhost()
+        {
+            var go = new GameObject("Ghost");
+            go.transform.SetParent(transform, false);
+            var sr = go.AddComponent<SpriteRenderer>();
+            sr.sortingOrder = ghostSortingOrder;
+            return sr;
+        }
+
+        void ReleaseGhost(SpriteRenderer sr)
+        {
+            sr.gameObject.SetActive(false);
+            ghostPool.Push(sr);
         }
 
         void UpdateRing(RingAnim r)

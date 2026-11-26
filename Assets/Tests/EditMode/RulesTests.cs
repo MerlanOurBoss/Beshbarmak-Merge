@@ -20,6 +20,31 @@ namespace Beshbarmak.Tests
         [TestCase(0.92f, 4)]
         [TestCase(0.9999f, 4)]
         public void PickFollowsWeights(float roll, int expected) => Assert.AreEqual(expected, SpawnPicker.Pick(Weights, roll));
+
+        [Test]
+        public void NeverThreeOfTheSameInARow()
+        {
+            for (float r = 0f; r < 1f; r += 0.01f)
+                Assert.AreNotEqual(0, SpawnPicker.Pick(Weights, r, 0, 0, false), $"roll {r}");
+            Assert.AreEqual(0, SpawnPicker.Pick(Weights, 0f, 0, 1, false), "two different before: anything goes");
+        }
+
+        [Test]
+        public void OnlySmallDishesInDanger()
+        {
+            for (float r = 0f; r < 1f; r += 0.01f)
+                Assert.Less(SpawnPicker.Pick(Weights, r, -1, -1, true), SpawnPicker.DangerLevels, $"roll {r}");
+        }
+
+        [Test]
+        public void DangerAndRepeatTogetherStillGiveADish()
+        {
+            for (float r = 0f; r < 1f; r += 0.05f)
+            {
+                int x = SpawnPicker.Pick(Weights, r, 1, 1, true);
+                Assert.That(x, Is.EqualTo(0).Or.EqualTo(2), $"roll {r}");
+            }
+        }
     }
 
     public class ComboTests
@@ -83,18 +108,26 @@ namespace Beshbarmak.Tests
         }
 
         [Test]
-        public void ChargesAreEarnedEveryStepAlternating()
+        public void EachChargeCostsMoreThanThePrevious()
+        {
+            CollectionAssert.AreEqual(new[] { 300, 700, 1200, 1800, 2500 }, Enumerable.Range(1, 5).Select(HelperBank.Threshold).ToArray());
+        }
+
+        [Test]
+        public void ChargesAreEarnedAtThresholdsAlternating()
         {
             var h = new HelperBank();
-            Assert.AreEqual(0, h.OnScore(HelperBank.RewardStep - 1));
-            Assert.AreEqual(1, h.OnScore(HelperBank.RewardStep));
+            Assert.AreEqual(0, h.OnScore(299));
+            Assert.AreEqual(1, h.OnScore(300));
             Assert.AreEqual(2, h.Spoons);
-            Assert.AreEqual(1, h.OnScore(HelperBank.RewardStep * 2));
+            Assert.AreEqual(0, h.OnScore(699));
+            Assert.AreEqual(1, h.OnScore(700));
             Assert.AreEqual(2, h.Shakes);
-            Assert.AreEqual(3, h.OnScore(HelperBank.RewardStep * 5)); // spoon, shake, spoon
-            Assert.AreEqual(4, h.Spoons);
+            Assert.AreEqual(2, h.OnScore(1800)); // spoon, shake
+            Assert.AreEqual(3, h.Spoons);
             Assert.AreEqual(3, h.Shakes);
-            Assert.AreEqual(0, h.OnScore(HelperBank.RewardStep * 5), "the same score must not pay twice");
+            Assert.AreEqual(0, h.OnScore(1800), "the same score must not pay twice");
+            Assert.AreEqual(2500, h.NextThreshold);
         }
 
         [Test]
@@ -113,39 +146,57 @@ namespace Beshbarmak.Tests
     public class DailyChallengeTests
     {
         [Test]
-        public void SameDayGivesSameChallenge()
+        public void SameDayGivesSameChallenges()
         {
             var d = new DateTime(2026, 11, 22);
-            Assert.AreEqual(DailyChallenge.For(d), DailyChallenge.For(d));
+            CollectionAssert.AreEqual(DailyChallenge.For(d), DailyChallenge.For(d));
         }
 
         [Test]
-        public void EveryKindAppearsAndParametersAreSane()
+        public void ThreeDifferentKindsFromEasyToHard()
         {
-            var seen = new bool[4];
+            var seen = new bool[5];
             var start = new DateTime(2026, 1, 1);
             for (int i = 0; i < 120; i++)
             {
-                var c = DailyChallenge.For(start.AddDays(i));
-                seen[(int)c.kind] = true;
-                switch (c.kind)
+                var list = DailyChallenge.For(start.AddDays(i));
+                Assert.AreEqual(DailyChallenge.PerDay, list.Length);
+                CollectionAssert.AllItemsAreUnique(list.Select(c => c.kind));
+                for (int t = 0; t < list.Length; t++)
                 {
-                    case DailyKind.Score: Assert.That(c.a, Is.InRange(800, 2000)); break;
-                    case DailyKind.Dish: Assert.That(c.a, Is.InRange(6, 9)); break;
-                    case DailyKind.Combo: Assert.That(c.a, Is.InRange(3, 4)); break;
-                    case DailyKind.Count:
-                        Assert.That(c.a, Is.InRange(5, 7));
-                        Assert.That(c.b, Is.InRange(2, 3));
-                        break;
+                    var c = list[t];
+                    Assert.AreEqual(t, c.tier);
+                    seen[(int)c.kind] = true;
+                    switch (c.kind)
+                    {
+                        case DailyKind.Score: Assert.That(c.a, Is.InRange(500, 3000)); break;
+                        case DailyKind.Dish: Assert.That(c.a, Is.InRange(5, 9)); break;
+                        case DailyKind.Combo: Assert.That(c.a, Is.InRange(3, 5)); break;
+                        case DailyKind.Guests: Assert.That(c.a, Is.InRange(1, 4)); break;
+                        case DailyKind.Count:
+                            Assert.That(c.a, Is.InRange(4, 7));
+                            Assert.That(c.b, Is.InRange(2, 3));
+                            break;
+                    }
                 }
             }
-            CollectionAssert.AreEqual(new[] { true, true, true, true }, seen);
+            CollectionAssert.AreEqual(new[] { true, true, true, true, true }, seen);
+        }
+
+        [Test]
+        public void HarderTiersAskForMore()
+        {
+            var start = new DateTime(2026, 1, 1);
+            for (int i = 0; i < 200; i++)
+                foreach (var c in DailyChallenge.For(start.AddDays(i)))
+                    if (c.kind == DailyKind.Score)
+                        Assert.That(c.a, c.tier == 0 ? Is.LessThan(1000) : c.tier == 1 ? Is.InRange(1000, 2000) : Is.GreaterThan(2000));
         }
 
         [Test]
         public void IsDoneChecksTheRightStat()
         {
-            var s = new GameStats(11) { score = 1500, maxLevel = 7, maxCombo = 3 };
+            var s = new GameStats(11) { score = 1500, maxLevel = 7, maxCombo = 3, guestsServed = 2 };
             s.made[6] = 2;
             Assert.IsTrue(new DailyChallenge { kind = DailyKind.Score, a = 1500 }.IsDone(s));
             Assert.IsFalse(new DailyChallenge { kind = DailyKind.Score, a = 2000 }.IsDone(s));
@@ -155,6 +206,8 @@ namespace Beshbarmak.Tests
             Assert.IsFalse(new DailyChallenge { kind = DailyKind.Combo, a = 4 }.IsDone(s));
             Assert.IsTrue(new DailyChallenge { kind = DailyKind.Count, a = 6, b = 2 }.IsDone(s));
             Assert.IsFalse(new DailyChallenge { kind = DailyKind.Count, a = 6, b = 3 }.IsDone(s));
+            Assert.IsTrue(new DailyChallenge { kind = DailyKind.Guests, a = 2 }.IsDone(s));
+            Assert.IsFalse(new DailyChallenge { kind = DailyKind.Guests, a = 4 }.IsDone(s));
         }
     }
 
@@ -177,12 +230,18 @@ namespace Beshbarmak.Tests
         {
             var p = new Profile();
             var d = new DateTime(2026, 11, 20);
-            Assert.IsTrue(p.CompleteDaily(d));
+            Assert.IsTrue(p.CompleteDaily(d, 0));
             Assert.AreEqual(1, p.dailyStreak);
-            Assert.IsFalse(p.CompleteDaily(d), "same day twice");
-            Assert.IsTrue(p.CompleteDaily(d.AddDays(1)));
+            Assert.IsFalse(p.CompleteDaily(d, 0), "same challenge twice");
+            Assert.IsTrue(p.CompleteDaily(d, 2), "another challenge the same day");
+            Assert.AreEqual(1, p.dailyStreak, "the streak counts days, not challenges");
+            Assert.AreEqual(2, p.DailyDoneCount(d));
+            Assert.IsTrue(p.DailyDone(d, 2));
+            Assert.IsFalse(p.DailyDone(d, 1));
+            Assert.IsTrue(p.CompleteDaily(d.AddDays(1), 1));
             Assert.AreEqual(2, p.dailyStreak);
-            Assert.IsTrue(p.CompleteDaily(d.AddDays(3)));
+            Assert.IsFalse(p.DailyDone(d.AddDays(1), 2), "yesterday's challenges don't carry over");
+            Assert.IsTrue(p.CompleteDaily(d.AddDays(3), 0));
             Assert.AreEqual(1, p.dailyStreak);
         }
 
@@ -191,25 +250,118 @@ namespace Beshbarmak.Tests
         {
             var p = new Profile();
             var d = new DateTime(2026, 11, 20);
-            p.CompleteDaily(d);
-            p.CompleteDaily(d.AddDays(1));
+            p.CompleteDaily(d, 0);
+            p.CompleteDaily(d.AddDays(1), 0);
             Assert.AreEqual(2, p.CurrentStreak(d.AddDays(1)));
             Assert.AreEqual(2, p.CurrentStreak(d.AddDays(2)), "still alive the next day");
             Assert.AreEqual(0, p.CurrentStreak(d.AddDays(3)));
         }
 
         [Test]
+        public void AWeekOfStreakGivesAFreezeThatSavesAMissedDay()
+        {
+            var p = new Profile();
+            var d = new DateTime(2026, 11, 1);
+            for (int i = 0; i < Profile.FreezeEvery; i++) p.CompleteDaily(d.AddDays(i), 0);
+            Assert.AreEqual(7, p.dailyStreak);
+            Assert.AreEqual(1, p.streakFreezes);
+
+            var after = d.AddDays(Profile.FreezeEvery + 1); // one day missed
+            Assert.AreEqual(7, p.CurrentStreak(after), "the freeze keeps the streak alive");
+            p.CompleteDaily(after, 0);
+            Assert.AreEqual(8, p.dailyStreak);
+            Assert.AreEqual(0, p.streakFreezes);
+
+            p.CompleteDaily(after.AddDays(2), 0); // missed again, no freeze left
+            Assert.AreEqual(1, p.dailyStreak);
+        }
+
+        [Test]
+        public void FreezesAreCapped()
+        {
+            var p = new Profile();
+            var d = new DateTime(2026, 1, 1);
+            for (int i = 0; i < Profile.FreezeEvery * 5; i++) p.CompleteDaily(d.AddDays(i), 0);
+            Assert.AreEqual(Profile.MaxFreezes, p.streakFreezes);
+        }
+
+        [Test]
+        public void EachTipIsShownOnceEver()
+        {
+            var p = new Profile();
+            Assert.IsTrue(p.SeeTip(Tip.Guest));
+            Assert.IsFalse(p.SeeTip(Tip.Guest));
+            Assert.IsTrue(p.SeeTip(Tip.Feast), "tips are independent");
+            var q = JsonUtility.FromJson<Profile>(JsonUtility.ToJson(p));
+            Assert.IsFalse(q.SeeTip(Tip.Guest), "remembered in the save");
+            Assert.IsTrue(q.SeeTip(Tip.Swap));
+        }
+
+        [Test]
+        public void OldSaveGetsAStarForEveryDiscoveredDish()
+        {
+            var p = ProfileStore.FromJson("{\"best\":500,\"discoveredMask\":7,\"dailyDoneDate\":\"2026-11-20\",\"dailyStreak\":2}");
+            Assert.AreEqual(3, p.TotalStars);
+            Assert.AreEqual(1, p.Cooked(2));
+            Assert.AreEqual(0, p.Cooked(3));
+            Assert.AreEqual(500, p.best);
+            Assert.AreEqual(2, p.dailyStreak);
+        }
+
+        [Test]
+        public void CookingEarnsAlbumStars()
+        {
+            var p = new Profile();
+            int second = Profile.StarSteps(3)[1];
+            Assert.AreEqual(1, p.Cook(3), "first time: first star");
+            for (int i = 2; i < second; i++) Assert.AreEqual(0, p.Cook(3));
+            Assert.AreEqual(2, p.Cook(3), $"{second} times: second star");
+            Assert.AreEqual(2, p.Stars(3));
+            Assert.Less(Profile.StarSteps(10)[1], second, "big dishes need fewer");
+            CookToSecondStar(p, 10);
+            Assert.AreEqual(4, p.TotalStars);
+        }
+
+        /// <summary>Cooks a dish until it has its second album star.</summary>
+        internal static void CookToSecondStar(Profile p, int level)
+        {
+            while (p.Stars(level) < 2) p.Cook(level);
+        }
+
+        [Test]
+        public void SkinsUnlockWithStars()
+        {
+            var p = new Profile();
+            Assert.IsTrue(Skins.Unlocked(0, p));
+            for (int i = 0; i < 11; i++) p.Cook(i);
+            Assert.AreEqual(11, p.TotalStars);
+            Assert.IsFalse(Skins.Unlocked(1, p), "seeing every dish once is not enough for the first kazan");
+            for (int lv = 10; p.TotalStars < Skins.All[1].stars; lv--) CookToSecondStar(p, lv);
+            Assert.IsTrue(Skins.Unlocked(1, p));
+            Assert.IsFalse(Skins.Unlocked(2, p));
+            int s1 = Skins.All[1].stars;
+            CollectionAssert.AreEqual(new[] { 1 }, Skins.NewlyUnlocked(s1 - 1, s1).ToArray());
+            CollectionAssert.IsEmpty(Skins.NewlyUnlocked(s1, s1 + 2).ToArray());
+        }
+
+        [Test]
         public void SurvivesJson()
         {
-            var p = new Profile { best = 1234, gamesPlayed = 7, dailyStreak = 2, dailyDoneDate = "2026-11-22" };
+            var p = new Profile { best = 1234, gamesPlayed = 7, dailyStreak = 2, dailyDoneDate = "2026-11-22", dailyMask = 5, streakFreezes = 1, skin = 2 };
             p.Discover(5);
             p.Unlock("toy");
+            p.Cook(4);
+            p.Cook(4);
             var q = JsonUtility.FromJson<Profile>(JsonUtility.ToJson(p));
             Assert.AreEqual(1234, q.best);
             Assert.AreEqual(7, q.gamesPlayed);
             Assert.IsTrue(q.IsDiscovered(5));
             Assert.IsTrue(q.Has("toy"));
             Assert.AreEqual("2026-11-22", q.dailyDoneDate);
+            Assert.AreEqual(5, q.dailyMask);
+            Assert.AreEqual(1, q.streakFreezes);
+            Assert.AreEqual(2, q.skin);
+            Assert.AreEqual(2, q.Cooked(4));
         }
     }
 
@@ -227,14 +379,25 @@ namespace Beshbarmak.Tests
         }
 
         [Test]
-        public void AlbumNeedsEveryDish()
+        public void AlbumNeedsStars()
         {
             var p = new Profile();
             var s = new GameStats(11);
-            for (int i = 0; i < 10; i++) p.Discover(i);
-            Assert.IsFalse(Achievements.Check(s, p).Contains("album"));
-            p.Discover(10);
+            for (int i = 0; i < 11; i++) p.Cook(i);
+            Assert.IsFalse(Achievements.Check(s, p).Contains("album"), "11 stars are not enough");
+            for (int lv = 10; p.TotalStars < Achievements.AlbumStars; lv--) ProfileTests.CookToSecondStar(p, lv);
+            Assert.AreEqual(Achievements.AlbumStars, p.TotalStars);
             Assert.IsTrue(Achievements.Check(s, p).Contains("album"));
+        }
+
+        [Test]
+        public void NearestIsTheClosestLockedGoal()
+        {
+            var p = new Profile { gamesPlayed = 9 };
+            var s = new GameStats(11) { score = 500, helpersUsed = 1 };
+            Assert.AreEqual("games10", Achievements.All[Achievements.Nearest(s, p)].id);
+            p.Unlock("games10");
+            Assert.AreEqual("score1000", Achievements.All[Achievements.Nearest(s, p)].id);
         }
 
         [Test]

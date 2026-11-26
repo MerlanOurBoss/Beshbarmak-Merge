@@ -24,6 +24,12 @@ namespace Beshbarmak
         public Sprite sprite;
         [Tooltip("Same picture with closed eyes; leave empty for dishes that never blink.")]
         public Sprite blinkSprite;
+        [Tooltip("Scared face: the kazan is almost full.")]
+        public Sprite scaredSprite;
+        [Tooltip("Squinting face: a hard hit.")]
+        public Sprite squintSprite;
+        [Tooltip("Happy face: the dish was just made by a merge.")]
+        public Sprite happySprite;
     }
 
     [CreateAssetMenu(menuName = "Beshbarmak/Dish Catalog", fileName = "DishCatalog")]
@@ -35,7 +41,7 @@ namespace Beshbarmak
         public int[] spawnWeights = { 32, 26, 20, 13, 9 };
 
         [Tooltip("Points for merging two dishes of the last level.")]
-        public int finalMergeScore = 200;
+        public int finalMergeScore = 400;
 
         public int Count => dishes.Length;
         public int MaxLevel => dishes.Length - 1;

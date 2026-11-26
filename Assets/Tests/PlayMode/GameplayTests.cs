@@ -89,7 +89,7 @@ namespace Beshbarmak.Tests
             yield return Wait(1.2f);
             Assert.AreEqual(0, game.BodyCount);
             Assert.AreEqual(1, game.Stats.toys);
-            Assert.AreEqual(200, game.Score);
+            Assert.AreEqual(400, game.Score);
         }
 
         [UnityTest]
@@ -121,17 +121,155 @@ namespace Beshbarmak.Tests
         }
 
         [UnityTest]
-        public IEnumerator DishStuckAboveTheLineEndsTheGame()
+        public IEnumerator MergedDishIsHappy()
         {
-            var b = game.SpawnForTest(6, World.U(120, 180));
+            game.SpawnForTest(2, World.U(200, 700));
+            game.SpawnForTest(2, World.U(202, 640));
+            yield return Wait(0.3f);
+            var made = Object.FindAnyObjectByType<DishBody>();
+            Assert.IsNotNull(made);
+            Assert.AreEqual(3, made.Level);
+            Assert.AreEqual(DishBody.Mood.Happy, made.Face);
+        }
+
+        static DishBody Stuck(GameController game, int level, float x)
+        {
+            var b = game.SpawnForTest(level, World.U(x, 180));
             b.Rb.bodyType = RigidbodyType2D.Kinematic;
             b.Rb.linearVelocity = Vector2.zero;
-            float limit = Time.realtimeSinceStartup + 10f;
-            while (game.Phase != GameController.State.Over && Time.realtimeSinceStartup < limit) yield return null;
-            Assert.AreEqual(GameController.State.Over, game.Phase);
+            return b;
+        }
+
+        static IEnumerator Until(System.Func<bool> condition, float seconds = 10f)
+        {
+            float limit = Time.realtimeSinceStartup + seconds;
+            while (!condition() && Time.realtimeSinceStartup < limit) yield return null;
+        }
+
+        [UnityTest]
+        public IEnumerator OverflowOffersARescueOnceThenEndsTheGame()
+        {
+            Stuck(game, 6, 120);
+            yield return Until(() => game.modals.rescue.IsOpen);
+            Assert.IsTrue(game.modals.rescue.IsOpen, "the rescue is offered");
+            Assert.AreEqual(0f, Time.timeScale, "the game waits for the answer");
+
+            game.modals.OnRescueYes();
+            yield return null;
+            Assert.AreEqual(GameController.State.Play, game.Phase);
+            Assert.AreEqual(0, game.BodyCount, "the stuck dish was taken away");
+            Assert.IsTrue(game.RescueUsed);
+            Assert.AreEqual(1, game.Stats.helpersUsed);
+
+            Stuck(game, 6, 120);
+            yield return Until(() => game.Phase == GameController.State.Over);
+            Assert.AreEqual(GameController.State.Over, game.Phase, "no second rescue");
             Assert.IsTrue(game.modals.over.IsOpen);
             Assert.AreEqual(0f, Time.timeScale, "the game is paused behind the dialog");
             Assert.AreEqual(1, game.Profile.gamesPlayed);
+        }
+
+        [UnityTest]
+        public IEnumerator DecliningTheRescueEndsTheGame()
+        {
+            Stuck(game, 6, 120);
+            yield return Until(() => game.modals.rescue.IsOpen);
+            game.modals.OnRescueNo();
+            yield return Until(() => game.Phase == GameController.State.Over);
+            Assert.AreEqual(GameController.State.Over, game.Phase);
+            Assert.IsTrue(game.modals.over.IsOpen);
+        }
+
+        [UnityTest]
+        public IEnumerator RescueTakesTheThreeHighestDishes()
+        {
+            var low = game.SpawnForTest(0, World.U(260, 780));
+            for (int i = 0; i < 3; i++) Stuck(game, 4 + i, 100 + i * 140);
+            yield return null;
+            game.Rescue();
+            yield return null;
+            Assert.AreEqual(1, game.BodyCount);
+            Assert.IsTrue(low != null && !low.Dead, "the lowest dish stays");
+        }
+
+        [UnityTest]
+        public IEnumerator ServingAGuestPaysPoints()
+        {
+            game.SpawnForTest(3, World.U(260, 760));
+            game.SetGuestForTest(3, 1);
+            yield return Wait(0.5f);
+            Assert.IsNotNull(game.FindServable());
+            game.ServeGuest();
+            yield return null;
+            Assert.AreEqual(0, game.BodyCount);
+            Assert.AreEqual(10 * GuestOrder.PointsPerScore, game.Score);
+            Assert.AreEqual(1, game.Stats.guestsServed);
+            Assert.IsNull(game.Guest, "the guest leaves happy");
+            Assert.AreEqual(HelperBank.StartCharges, game.Helpers.Spoons, "guests no longer give helpers");
+        }
+
+        [UnityTest]
+        public IEnumerator FirstGuestShowsATipOnceAndApaSmilesWhenServed()
+        {
+            game.SpawnForTest(3, World.U(260, 760));
+            game.CallGuestForTest();
+            Assert.AreEqual(1, game.Stats.guestsCome);
+            Assert.IsTrue(game.hud.tipGroup.gameObject.activeSelf, "tip on the first guest ever");
+            Assert.IsTrue((game.Profile.tipsSeen & (int)Tip.Guest) != 0);
+            game.Guest.level = 3;
+            game.Guest.need = 1;
+            yield return Wait(0.5f);
+            Assert.AreSame(game.hud.guestWaitSprite, game.hud.guestFace.sprite, "apa waits");
+            game.ServeGuest();
+            yield return null;
+            Assert.AreSame(game.hud.guestHappySprite, game.hud.guestFace.sprite, "apa is pleased");
+            yield return Wait(1.6f);
+            Assert.IsFalse(game.hud.tipGroup.gameObject.activeSelf, "the tip goes away once the guest is served");
+
+            game.CallGuestForTest();
+            yield return null;
+            Assert.IsFalse(game.hud.tipGroup.gameObject.activeSelf, "never shown twice");
+        }
+
+        [UnityTest]
+        public IEnumerator GuestWantingTwoStaysUntilBothAreServed()
+        {
+            game.SpawnForTest(2, World.U(150, 760));
+            game.SetGuestForTest(2, 2);
+            yield return Wait(0.5f);
+            game.ServeGuest();
+            yield return null;
+            Assert.IsNotNull(game.Guest);
+            Assert.AreEqual(1, game.Guest.served);
+            Assert.IsNull(game.FindServable());
+            game.ServeGuest(); // nothing to serve: no change
+            Assert.AreEqual(1, game.Guest.served);
+            Assert.AreEqual(0, game.Stats.guestsServed);
+        }
+
+        [UnityTest]
+        public IEnumerator SwapExchangesHandAndNextOncePerDrop()
+        {
+            game.SetQueueForTest(0, 3);
+            game.Swap();
+            Assert.AreEqual(3, game.Current);
+            Assert.AreEqual(0, game.Next);
+            game.Swap();
+            Assert.AreEqual(3, game.Current, "only one swap per drop");
+            yield return Wait(0.3f);
+            game.Drop();
+            Assert.IsFalse(game.Swapped, "dropping allows the next swap");
+        }
+
+        [UnityTest]
+        public IEnumerator BigMergeStartsAFeastThatDoublesPoints()
+        {
+            game.SpawnForTest(7, World.U(200, 700));
+            game.SpawnForTest(7, World.U(204, 520));
+            yield return Wait(1f);
+            Assert.AreEqual(1, game.Stats.feasts);
+            Assert.IsTrue(game.FeastActive);
+            Assert.AreEqual(game.catalog[8].score * Feast.Multiplier, game.Score, "the kuyrdak that starts the feast counts double");
         }
     }
 }

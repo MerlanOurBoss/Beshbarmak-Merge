@@ -5,17 +5,17 @@ using UnityEngine.UI;
 namespace Beshbarmak
 {
     /// <summary>
-    /// The album: today's challenge, every dish ever cooked (tap one to read about it) and achievements.
-    /// Locked dishes are shown as silhouettes.
+    /// The album: today's challenges, every dish ever cooked with its stars (tap one to read about it),
+    /// kazans unlocked by stars, and achievements. Locked dishes are shown as silhouettes.
     /// </summary>
     public class AlbumView : MonoBehaviour
     {
         public GameController game;
         public TMP_Text title;
+        public TMP_Text starsText;
         public ScrollRect scroll;
 
-        [Header("Daily challenge")]
-        public TMP_Text dailyLabel;
+        [Header("Daily challenges")]
         public TMP_Text dailyText;
         public TMP_Text dailyStatus;
 
@@ -23,12 +23,22 @@ namespace Beshbarmak
         public Image[] cells;
         public Image[] cellIcons;
         public TMP_Text[] cellNames;
+        [Tooltip("Three per dish: cell i uses entries 3i..3i+2.")]
+        public Image[] cellStars;
 
         [Header("Selected dish")]
         public Image detailIcon;
         public TMP_Text detailName;
         public TMP_Text detailDesc;
+        public TMP_Text detailCooked;
         public TMP_Text detailFact;
+
+        [Header("Kazans")]
+        public TMP_Text skinsTitle;
+        public Image[] skinCells;
+        public Image[] skinSwatches;
+        public TMP_Text[] skinNames;
+        public TMP_Text[] skinStatus;
 
         [Header("Achievements")]
         public TMP_Text achievementsTitle;
@@ -52,6 +62,12 @@ namespace Beshbarmak
             Refresh();
         }
 
+        public void SelectSkin(int index)
+        {
+            game.ChooseSkin(index);
+            Refresh();
+        }
+
         public void Refresh()
         {
             var cat = game.catalog;
@@ -59,11 +75,10 @@ namespace Beshbarmak
             var today = GameController.Today;
 
             title.text = $"{Loc.T("albumTitle")}  {p.DiscoveredCount}/{cat.Count}";
+            starsText.text = Loc.F("starsTotal", p.TotalStars, cat.Count * 3);
 
-            dailyLabel.text = Loc.T("daily");
-            dailyText.text = game.Daily.Describe(cat);
-            string status = p.DailyDone(today) ? $"<color=#2e8b3a>{Loc.T("dailyDone")}</color>" : Loc.T("dailyNotDone");
-            dailyStatus.text = $"{status}  ·  {Loc.F("dailyStreak", p.CurrentStreak(today))}";
+            dailyText.text = Modals.DailyText(game, cat);
+            dailyStatus.text = $"{Loc.F("dailyStreak", p.CurrentStreak(today))}  ·  {Loc.F("dailyFreeze", p.streakFreezes)}";
 
             if (selected < 0 || !p.IsDiscovered(selected))
             {
@@ -79,6 +94,13 @@ namespace Beshbarmak
                 cellIcons[i].color = open ? Color.white : Silhouette;
                 cellNames[i].text = open ? cat[i].kz : "???";
                 cells[i].color = i == selected ? CellSelected : CellNormal;
+                int stars = p.Stars(i);
+                for (int k = 0; k < 3 && i * 3 + k < cellStars.Length; k++)
+                {
+                    var s = cellStars[i * 3 + k];
+                    s.sprite = k < stars ? starOn : starOff;
+                    s.color = k < stars ? Color.white : new Color(1f, 1f, 1f, 0.5f);
+                }
             }
 
             if (selected >= 0)
@@ -88,6 +110,15 @@ namespace Beshbarmak
                 detailName.text = cat.FullName(selected);
                 detailDesc.text = cat.Description(selected);
                 detailFact.text = cat.Fact(selected);
+                int times = p.Cooked(selected);
+                string cooked = Loc.F("cookedTimes", times);
+                foreach (int step in Profile.StarSteps(selected))
+                    if (times < step)
+                    {
+                        cooked += $"  ·  {Loc.F("nextStar", step)}";
+                        break;
+                    }
+                detailCooked.text = cooked;
             }
             else
             {
@@ -95,6 +126,18 @@ namespace Beshbarmak
                 detailName.text = Loc.T("locked");
                 detailDesc.text = "";
                 detailFact.text = "";
+                detailCooked.text = "";
+            }
+
+            skinsTitle.text = Loc.T("kazans");
+            for (int i = 0; i < skinCells.Length && i < Skins.All.Length; i++)
+            {
+                var def = Skins.All[i];
+                bool open = Skins.Unlocked(i, p);
+                skinSwatches[i].color = open ? def.Swatch : Color.Lerp(def.Swatch, Color.gray, 0.6f);
+                skinNames[i].text = Loc.T("skin_" + def.id);
+                skinStatus[i].text = i == p.skin ? Loc.T("skinChosen") : open ? "" : Loc.F("skinLocked", def.stars);
+                skinCells[i].color = i == p.skin ? CellSelected : open ? CellNormal : new Color(1f, 1f, 1f, 0.6f);
             }
 
             int got = 0;

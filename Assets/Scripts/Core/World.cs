@@ -12,6 +12,17 @@ namespace Beshbarmak
         public const float BoxL = 40f, BoxR = 480f, BoxTop = 212f, BoxFloor = 812f, Wall = 22f;
         public const float DropY = 160f, RailY = 116f;
 
+        /// <summary>The kazan has an oval bottom: a half-ellipse this deep; above it the walls are straight.</summary>
+        public const float BowlDepth = 200f;
+        public const float BowlCX = (BoxL + BoxR) * 0.5f, BowlA = (BoxR - BoxL) * 0.5f, BowlCY = BoxFloor - BowlDepth;
+
+        /// <summary>Inner bottom of the kazan under x, in world pixels.</summary>
+        public static float FloorAt(float x)
+        {
+            float u = Mathf.Clamp01(Mathf.Abs(x - BowlCX) / BowlA);
+            return BowlCY + BowlDepth * Mathf.Sqrt(1f - u * u);
+        }
+
         public static float UX(float x) => (x - W * 0.5f) / PPU;
         public static float UY(float y) => (H * 0.5f - y) / PPU;
         public static Vector3 U(float x, float y) => new Vector3(UX(x), UY(y), 0f);
@@ -30,6 +41,13 @@ namespace Beshbarmak
         {
             const float c1 = 1.70158f, c3 = c1 + 1f;
             return 1f + c3 * Mathf.Pow(t - 1f, 3f) + c1 * Mathf.Pow(t - 1f, 2f);
+        }
+
+        /// <summary>Damped spring from 0.6 to 1 (t in seconds): overshoots to ~1.15, wobbles, settles in ~0.5 s.</summary>
+        public static float Spring(float t)
+        {
+            if (t >= 0.8f) return 1f;
+            return 1f - 0.4f * Mathf.Exp(-t * 7f) * Mathf.Cos(t * 24f);
         }
     }
 

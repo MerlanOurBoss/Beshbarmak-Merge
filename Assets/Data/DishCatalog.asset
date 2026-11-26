@@ -23,10 +23,13 @@ MonoBehaviour:
     factKz: "\u041A\u04E9\u0448\u043F\u0435\u043D\u0434\u0456\u043B\u0435\u0440 \u049B\u04B1\u0440\u0442\u0442\u044B \u043A\u04AF\u043D\u0433\u0435 \u043A\u0435\u043F\u0442\u0456\u0440\u0433\u0435\u043D \u2014 \u043E\u043B \u0430\u0439\u043B\u0430\u0440 \u0431\u043E\u0439\u044B \u0441\u0430\u049B\u0442\u0430\u043B\u044B\u043F, \u0436\u043E\u043B\u0434\u0430 \u0431\u04B1\u0437\u044B\u043B\u043C\u0430\u0439\u0434\u044B."
     factEn: "Nomads dried kurt in the sun \u2014 it keeps for months and never spoils on the road."
     color: {r: 0.9529412, g: 0.9254902, b: 0.84705883, a: 1}
-    radius: 14
+    radius: 17
     score: 1
     sprite: {fileID: 21300000, guid: 88abb7ef16baf5e48a54f97f76713634, type: 3}
     blinkSprite: {fileID: 21300000, guid: 4d4783fd1df7362438d2941a55c096f0, type: 3}
+    scaredSprite: {fileID: 21300000, guid: 5d04812fed66a7e4a8d6230185ff736e, type: 3}
+    squintSprite: {fileID: 21300000, guid: 8d40d2ea2231d4f4781a0f2cbb411886, type: 3}
+    happySprite: {fileID: 21300000, guid: 61eabde457641774c9254ffdde7561b6, type: 3}
   - kz: "\u0411\u0430\u0443\u044B\u0440\u0441\u0430\u049B"
     ru: "\u0411\u0430\u0443\u0440\u0441\u0430\u043A"
     en: Baursak
@@ -37,10 +40,13 @@ MonoBehaviour:
     factKz: "\u0411\u0456\u0440\u0434\u0435-\u0431\u0456\u0440 \u0442\u043E\u0439 \u0431\u0430\u0443\u044B\u0440\u0441\u0430\u049B\u0441\u044B\u0437 \u04E9\u0442\u043F\u0435\u0439\u0434\u0456 \u2014 \u043E\u043D\u044B \u049B\u043E\u043D\u0430\u049B\u049B\u0430 \u0430\u043B\u0434\u044B\u043C\u0435\u043D \u0448\u0430\u0439\u043C\u0435\u043D \u0431\u0456\u0440\u0433\u0435 \u04B1\u0441\u044B\u043D\u0430\u0434\u044B."
     factEn: "No celebration goes without baursaks \u2014 they are served to guests first, with tea."
     color: {r: 0.9411765, g: 0.6901961, b: 0.2901961, a: 1}
-    radius: 19
+    radius: 23
     score: 3
     sprite: {fileID: 21300000, guid: ae97186be008dca4ba20000dc27d3f27, type: 3}
     blinkSprite: {fileID: 0}
+    scaredSprite: {fileID: 21300000, guid: fe2e81ea013edc946951e7496a75e9c9, type: 3}
+    squintSprite: {fileID: 21300000, guid: d900c80d1067dfe4d883997cdea7de71, type: 3}
+    happySprite: {fileID: 21300000, guid: ec44d02efc8b88e43a72a0cac39e6a3a, type: 3}
   - kz: "\u049A\u044B\u043C\u044B\u0437"
     ru: "\u041A\u0443\u043C\u044B\u0441"
     en: Kumis
@@ -51,10 +57,13 @@ MonoBehaviour:
     factKz: "\u049A\u044B\u043C\u044B\u0437\u0434\u044B \u0442\u0435\u0440\u0456\u0434\u0435\u043D \u0436\u0430\u0441\u0430\u043B\u0493\u0430\u043D \u0441\u0430\u0431\u0430\u0434\u0430 \u0430\u0448\u044B\u0442\u044B\u043F, \u043F\u0456\u0441\u043F\u0435\u043A\u043F\u0435\u043D \u04B1\u0437\u0430\u049B \u043F\u0456\u0441\u0435\u0434\u0456."
     factEn: Kumis is fermented in a leather vessel called a saba and churned with a wooden plunger.
     color: {r: 1, g: 1, b: 1, a: 1}
-    radius: 25
+    radius: 30
     score: 6
     sprite: {fileID: 21300000, guid: c0a3df82d22219e49911aedad5ec435d, type: 3}
     blinkSprite: {fileID: 21300000, guid: 3a779e9668a8b964bbf177ef7e42c63f, type: 3}
+    scaredSprite: {fileID: 21300000, guid: b7ac6bf92993b7d4bab4c29d5426198a, type: 3}
+    squintSprite: {fileID: 21300000, guid: 5f2a96c5788d59d4eb0079ecf4657669, type: 3}
+    happySprite: {fileID: 21300000, guid: c3363cf2143ad104dbc031c52cd395d6, type: 3}
   - kz: "\u0421\u0430\u043C\u0441\u0430"
     ru: "\u0421\u0430\u043C\u0441\u0430"
     en: Samsa
@@ -65,10 +74,13 @@ MonoBehaviour:
     factKz: "\u0421\u0430\u043C\u0441\u0430\u043D\u044B \u049B\u044B\u0437\u0493\u0430\u043D \u0442\u0430\u043D\u0434\u044B\u0440\u0434\u044B\u04A3 \u049B\u0430\u0431\u044B\u0440\u0493\u0430\u0441\u044B\u043D\u0430 \u0436\u0430\u043F\u0441\u044B\u0440\u044B\u043F \u043F\u0456\u0441\u0456\u0440\u0435\u0434\u0456 \u2014 \u0441\u043E\u043D\u0434\u044B\u049B\u0442\u0430\u043D \u043E\u043B \u049B\u044B\u0442\u044B\u0440\u043B\u0430\u049B \u0431\u043E\u043B\u0430\u0434\u044B."
     factEn: Samsa is stuck to the walls of a hot tandoor oven, which makes it crispy.
     color: {r: 0.9137255, g: 0.63529414, b: 0.28235295, a: 1}
-    radius: 32
+    radius: 38
     score: 10
     sprite: {fileID: 21300000, guid: 52415544bd23ea446af8c7f204fd6622, type: 3}
     blinkSprite: {fileID: 21300000, guid: abe411c086f194e4f981c011434ac802, type: 3}
+    scaredSprite: {fileID: 21300000, guid: 33b916c129778ad4db94fd4df7693530, type: 3}
+    squintSprite: {fileID: 21300000, guid: 9a427aeca12093441b622a2afe654b72, type: 3}
+    happySprite: {fileID: 21300000, guid: d13680cbf40d8544482e5aa1c7f16c44, type: 3}
   - kz: "\u041C\u04D9\u043D\u0442\u0456"
     ru: "\u041C\u0430\u043D\u0442\u044B"
     en: Manty
@@ -78,11 +90,14 @@ MonoBehaviour:
     factRu: "\u041C\u0430\u043D\u0442\u044B \u0433\u043E\u0442\u043E\u0432\u044F\u0442 \u043D\u0430 \u043F\u0430\u0440\u0443 \u0432 \u043C\u043D\u043E\u0433\u043E\u044F\u0440\u0443\u0441\u043D\u043E\u0439 \u043A\u0430\u0441\u0442\u0440\u044E\u043B\u0435 \u0438 \u0435\u0434\u044F\u0442 \u0440\u0443\u043A\u0430\u043C\u0438."
     factKz: "\u041C\u04D9\u043D\u0442\u0456\u043D\u0456 \u043A\u04E9\u043F \u049B\u0430\u0431\u0430\u0442\u0442\u044B \u049B\u0430\u0437\u0430\u043D\u0434\u0430 \u0431\u0443\u0493\u0430 \u043F\u0456\u0441\u0456\u0440\u0456\u043F, \u049B\u043E\u043B\u043C\u0435\u043D \u0436\u0435\u0439\u0434\u0456."
     factEn: Manty are steamed in a tall multi-tier pot and eaten by hand.
-    color: {r: 0.9647059, g: 0.92941177, b: 0.8627451, a: 1}
-    radius: 40
-    score: 15
+    color: {r: 0.9372549, g: 0.8352941, b: 0.59607846, a: 1}
+    radius: 48
+    score: 16
     sprite: {fileID: 21300000, guid: b47e6d8fd2ff0f042bb1130f5d35f94e, type: 3}
     blinkSprite: {fileID: 0}
+    scaredSprite: {fileID: 21300000, guid: 45d673c0dc6ac0644a66e8299cf07317, type: 3}
+    squintSprite: {fileID: 21300000, guid: 00fbc408f9d4a714d923c69d3eebc101, type: 3}
+    happySprite: {fileID: 21300000, guid: 04170464c5c543a44b8d8adf4b29ac8c, type: 3}
   - kz: "\u0428\u0435\u043B\u043F\u0435\u043A"
     ru: "\u0428\u0435\u043B\u044C\u043F\u0435\u043A"
     en: Shelpek
@@ -93,10 +108,13 @@ MonoBehaviour:
     factKz: "\xAB\u0416\u0435\u0442\u0456 \u0448\u0435\u043B\u043F\u0435\u043A\xBB \u0434\u04D9\u0441\u0442\u04AF\u0440\u0456 \u0431\u043E\u0439\u044B\u043D\u0448\u0430 \u0430\u0440\u0443\u0430\u049B\u0442\u0430\u0440\u0434\u044B \u0435\u0441\u043A\u0435 \u0430\u043B\u044B\u043F, \u0436\u0435\u0442\u0456 \u0448\u0435\u043B\u043F\u0435\u043A \u043F\u0456\u0441\u0456\u0440\u0435\u0434\u0456."
     factEn: By the custom of 'zheti shelpek', seven flatbreads are made in memory of ancestors.
     color: {r: 0.9411765, g: 0.76862746, b: 0.40784314, a: 1}
-    radius: 49
-    score: 21
+    radius: 59
+    score: 25
     sprite: {fileID: 21300000, guid: a365e1f4b2f45cf488e0fcf409cb291d, type: 3}
     blinkSprite: {fileID: 21300000, guid: b6e20acba3c010c44b10b1ae38c249a7, type: 3}
+    scaredSprite: {fileID: 21300000, guid: 7e17c2a0a89c878429a69d68236643ba, type: 3}
+    squintSprite: {fileID: 21300000, guid: a6ece1b8d267d35409fd04ff40fb7989, type: 3}
+    happySprite: {fileID: 21300000, guid: 2c17755041947734088fb1de2690e03a, type: 3}
   - kz: "\u049A\u0430\u0437\u044B"
     ru: "\u041A\u0430\u0437\u044B"
     en: Kazy
@@ -106,11 +124,14 @@ MonoBehaviour:
     factRu: "\u041A\u0430\u0437\u044B \u0434\u0435\u043B\u0430\u044E\u0442 \u0438\u0437 \u0440\u0451\u0431\u0435\u0440\u043D\u043E\u0433\u043E \u043C\u044F\u0441\u0430 \u043A\u043E\u043D\u0438\u043D\u044B \u0432\u043C\u0435\u0441\u0442\u0435 \u0441 \u0436\u0438\u0440\u043E\u043C \u2014 \u044D\u0442\u043E \u043F\u043E\u0447\u0451\u0442\u043D\u043E\u0435 \u0443\u0433\u043E\u0449\u0435\u043D\u0438\u0435 \u0434\u043B\u044F \u0433\u043E\u0441\u0442\u0435\u0439."
     factKz: "\u049A\u0430\u0437\u044B\u043D\u044B \u0436\u044B\u043B\u049B\u044B\u043D\u044B\u04A3 \u049B\u0430\u0431\u044B\u0440\u0493\u0430 \u0435\u0442\u0456\u043D\u0435\u043D \u043C\u0430\u0439\u044B\u043C\u0435\u043D \u0431\u0456\u0440\u0433\u0435 \u0436\u0430\u0441\u0430\u0439\u0434\u044B \u2014 \u0431\u04B1\u043B \u049B\u043E\u043D\u0430\u049B\u049B\u0430 \u0430\u0440\u043D\u0430\u043B\u0493\u0430\u043D \u049B\u04B1\u0440\u043C\u0435\u0442\u0442\u0456 \u0430\u0441."
     factEn: "Kazy is made from horse rib meat with its fat \u2014 an honoured treat for guests."
-    color: {r: 0.7607843, g: 0.3019608, b: 0.33333334, a: 1}
-    radius: 58
-    score: 28
+    color: {r: 0.70980394, g: 0.47058824, b: 0.36862746, a: 1}
+    radius: 70
+    score: 38
     sprite: {fileID: 21300000, guid: c694c7c6357efe94fa5f8cf8ab218cef, type: 3}
     blinkSprite: {fileID: 21300000, guid: f0685dbfcb930944b892b6654af25465, type: 3}
+    scaredSprite: {fileID: 21300000, guid: 0d5ceb849942bb04886af8d491d21195, type: 3}
+    squintSprite: {fileID: 21300000, guid: 242b0af348551a9409947561c8435ee6, type: 3}
+    happySprite: {fileID: 21300000, guid: 7a2a8616ddb777744becc80e54349415, type: 3}
   - kz: "\u041B\u0430\u0493\u043C\u0430\u043D"
     ru: "\u041B\u0430\u0433\u043C\u0430\u043D"
     en: Lagman
@@ -120,25 +141,31 @@ MonoBehaviour:
     factRu: "\u0422\u0435\u0441\u0442\u043E \u0434\u043B\u044F \u043B\u0430\u0433\u043C\u0430\u043D\u0430 \u043D\u0435 \u0440\u0430\u0441\u043A\u0430\u0442\u044B\u0432\u0430\u044E\u0442, \u0430 \u0432\u044B\u0442\u044F\u0433\u0438\u0432\u0430\u044E\u0442 \u0440\u0443\u043A\u0430\u043C\u0438 \u0432 \u0434\u043B\u0438\u043D\u043D\u0443\u044E \u0442\u043E\u043D\u043A\u0443\u044E \u043B\u0430\u043F\u0448\u0443."
     factKz: "\u041B\u0430\u0493\u043C\u0430\u043D\u043D\u044B\u04A3 \u049B\u0430\u043C\u044B\u0440\u044B\u043D \u0436\u0430\u0439\u043C\u0430\u0439\u0434\u044B, \u049B\u043E\u043B\u043C\u0435\u043D \u0441\u043E\u0437\u044B\u043F, \u04B1\u0437\u044B\u043D \u0436\u0456\u04A3\u0456\u0448\u043A\u0435 \u043A\u0435\u0441\u043F\u0435 \u0436\u0430\u0441\u0430\u0439\u0434\u044B."
     factEn: "Lagman dough isn't rolled out \u2014 it's stretched by hand into long thin noodles."
-    color: {r: 0.8784314, g: 0.4627451, b: 0.22745098, a: 1}
-    radius: 68
-    score: 36
+    color: {r: 0.8862745, g: 0.7607843, b: 0.49803922, a: 1}
+    radius: 78
+    score: 56
     sprite: {fileID: 21300000, guid: cdd02dff04faf5b43aed65f21c0cfe3a, type: 3}
     blinkSprite: {fileID: 21300000, guid: 9e122de2348ee9e4e8cdbfa04e138703, type: 3}
-  - kz: "\u041F\u0430\u043B\u0430\u0443"
-    ru: "\u041F\u043B\u043E\u0432"
-    en: Palau
-    descRu: "\u0420\u0438\u0441 \u0441 \u043C\u044F\u0441\u043E\u043C, \u043C\u043E\u0440\u043A\u043E\u0432\u044C\u044E \u0438 \u0447\u0435\u0441\u043D\u043E\u043A\u043E\u043C"
-    descKz: "\u041A\u04AF\u0440\u0456\u0448, \u0435\u0442, \u0441\u04D9\u0431\u0456\u0437 \u0436\u04D9\u043D\u0435 \u0441\u0430\u0440\u044B\u043C\u0441\u0430\u049B"
-    descEn: Rice with meat, carrots and garlic
-    factRu: "\u041F\u043B\u043E\u0432 \u0433\u043E\u0442\u043E\u0432\u044F\u0442 \u043D\u0430 \u043E\u0433\u043D\u0435 \u0432 \u0431\u043E\u043B\u044C\u0448\u043E\u043C \u043A\u0430\u0437\u0430\u043D\u0435 \u2014 \u0435\u0433\u043E \u0432\u0430\u0440\u044F\u0442 \u043D\u0430 \u0441\u0432\u0430\u0434\u044C\u0431\u044B \u0438 \u0431\u043E\u043B\u044C\u0448\u0438\u0435 \u043F\u0440\u0430\u0437\u0434\u043D\u0438\u043A\u0438."
-    factKz: "\u041F\u0430\u043B\u0430\u0443\u0434\u044B \u04AF\u043B\u043A\u0435\u043D \u049B\u0430\u0437\u0430\u043D\u0434\u0430 \u043E\u0442\u049B\u0430 \u043F\u0456\u0441\u0456\u0440\u0435\u0434\u0456 \u2014 \u043E\u043D\u044B \u0442\u043E\u0439 \u043C\u0435\u043D \u043C\u0435\u0440\u0435\u043A\u0435\u043B\u0435\u0440\u0433\u0435 \u0434\u0430\u0439\u044B\u043D\u0434\u0430\u0439\u0434\u044B."
-    factEn: Palau is cooked over a fire in a big kazan for weddings and big celebrations.
-    color: {r: 0.9411765, g: 0.6901961, b: 0.33333334, a: 1}
-    radius: 80
-    score: 45
+    scaredSprite: {fileID: 21300000, guid: 48041dd89b94505418a2112a5a848d7d, type: 3}
+    squintSprite: {fileID: 21300000, guid: 6a82f49a36a3441409f45eb230122427, type: 3}
+    happySprite: {fileID: 21300000, guid: d2f618957193ed34da4417b9bce28bdf, type: 3}
+  - kz: "\u049A\u0443\u044B\u0440\u0434\u0430\u049B"
+    ru: "\u041A\u0443\u044B\u0440\u0434\u0430\u043A"
+    en: Kuyrdak
+    descRu: "\u0416\u0430\u0440\u043A\u043E\u0435 \u0438\u0437 \u043C\u044F\u0441\u0430, \u043F\u0435\u0447\u0435\u043D\u0438 \u0438 \u043A\u0430\u0440\u0442\u043E\u0444\u0435\u043B\u044F"
+    descKz: "\u0415\u0442, \u0431\u0430\u0443\u044B\u0440 \u0436\u04D9\u043D\u0435 \u043A\u0430\u0440\u0442\u043E\u043F\u0442\u0430\u043D \u049B\u0443\u044B\u0440\u044B\u043B\u0493\u0430\u043D \u0442\u0430\u0493\u0430\u043C"
+    descEn: Fried meat, liver and potatoes
+    factRu: "\u041A\u0443\u044B\u0440\u0434\u0430\u043A \u0436\u0430\u0440\u044F\u0442 \u0432 \u043A\u0430\u0437\u0430\u043D\u0435 \u0441\u0440\u0430\u0437\u0443 \u043F\u043E\u0441\u043B\u0435 \u0437\u0430\u0431\u043E\u044F \u0441\u043A\u043E\u0442\u0430 \u2014 \u0438\u0437 \u0441\u0432\u0435\u0436\u0435\u0433\u043E \u043C\u044F\u0441\u0430, \u043F\u0435\u0447\u0435\u043D\u0438 \u0438 \u0441\u0435\u0440\u0434\u0446\u0430."
+    factKz: "\u049A\u0443\u044B\u0440\u0434\u0430\u049B\u0442\u044B \u043C\u0430\u043B \u0441\u043E\u0439\u044B\u043B\u0493\u0430\u043D \u0441\u043E\u04A3 \u0431\u0456\u0440\u0434\u0435\u043D \u049B\u0430\u0437\u0430\u043D\u0434\u0430 \u0436\u0430\u0441 \u0435\u0442, \u0431\u0430\u0443\u044B\u0440 \u043C\u0435\u043D \u0436\u04AF\u0440\u0435\u043A\u0442\u0435\u043D \u049B\u0443\u044B\u0440\u0430\u0434\u044B."
+    factEn: "Kuyrdak is fried in a kazan right after slaughter \u2014 from fresh meat, liver and heart."
+    color: {r: 0.7882353, g: 0.5411765, b: 0.29411766, a: 1}
+    radius: 88
+    score: 80
     sprite: {fileID: 21300000, guid: 633750077d07b0643a6d6223e43ef6c5, type: 3}
     blinkSprite: {fileID: 0}
+    scaredSprite: {fileID: 21300000, guid: 4773299f59987404aaf28b84ef5138eb, type: 3}
+    squintSprite: {fileID: 21300000, guid: 2fd71fc3e5ca253488c300a93fe3e96e, type: 3}
+    happySprite: {fileID: 21300000, guid: c63d01ec8ed5c524c8ad5240f0253315, type: 3}
   - kz: "\u0428\u0430\u049B-\u0448\u0430\u049B"
     ru: "\u0427\u0430\u043A-\u0447\u0430\u043A"
     en: Shak-shak
@@ -149,10 +176,13 @@ MonoBehaviour:
     factKz: "\u0428\u0430\u049B-\u0448\u0430\u049B \u0442\u0430\u0442\u0430\u0440 \u0430\u0441\u0445\u0430\u043D\u0430\u0441\u044B\u043D\u0430\u043D \u043A\u0435\u043B\u0433\u0435\u043D; \u0442\u043E\u0439\u0434\u0430 \u043E\u043D\u044B \u0431\u0430\u043B\u0493\u0430 \u0431\u0430\u0442\u044B\u0440\u044B\u043F, \u04AF\u0439\u0456\u043F \u049B\u043E\u044F\u0434\u044B."
     factEn: Shak-shak came from Tatar cuisine; at weddings it's served as a honey-soaked mound.
     color: {r: 0.9529412, g: 0.7254902, b: 0.2901961, a: 1}
-    radius: 94
-    score: 55
+    radius: 102
+    score: 115
     sprite: {fileID: 21300000, guid: 0ad0a503ae86a8e4a953f47ec5b2d325, type: 3}
     blinkSprite: {fileID: 21300000, guid: 92fb23ff47859e84dadecc268009f862, type: 3}
+    scaredSprite: {fileID: 21300000, guid: 509cd88c0e17ac840a7fcacfef3ed258, type: 3}
+    squintSprite: {fileID: 21300000, guid: 0bdadc6bec2b5ab439e31d92e7a0f197, type: 3}
+    happySprite: {fileID: 21300000, guid: f72e32bea03860f408c94b1abbd4d170, type: 3}
   - kz: "\u0411\u0435\u0448\u0431\u0430\u0440\u043C\u0430\u049B"
     ru: "\u0411\u0435\u0448\u0431\u0430\u0440\u043C\u0430\u043A"
     en: Beshbarmak
@@ -163,9 +193,12 @@ MonoBehaviour:
     factKz: "\xAB\u0411\u0435\u0448\u0431\u0430\u0440\u043C\u0430\u049B\xBB \u2014 \xAB\u0431\u0435\u0441 \u0441\u0430\u0443\u0441\u0430\u049B\xBB \u0434\u0435\u0433\u0435\u043D \u0441\u04E9\u0437: \u043E\u043D\u044B \u049B\u043E\u043B\u043C\u0435\u043D \u0436\u0435\u0439\u0434\u0456, \u0430\u043B \u0431\u0430\u0441\u0442\u044B \u0435\u04A3 \u049B\u04B1\u0440\u043C\u0435\u0442\u0442\u0456 \u049B\u043E\u043D\u0430\u049B\u049B\u0430 \u0442\u0430\u0440\u0442\u0430\u0434\u044B."
     factEn: '''Beshbarmak'' means ''five fingers'': it''s eaten by hand, and the sheep''s head goes to the most honoured guest.'
     color: {r: 0.9490196, g: 0.76862746, b: 0.28235295, a: 1}
-    radius: 110
-    score: 66
+    radius: 118
+    score: 160
     sprite: {fileID: 21300000, guid: c2094376d8133414da4158d52773a13b, type: 3}
     blinkSprite: {fileID: 0}
+    scaredSprite: {fileID: 21300000, guid: b2ac2d95a937bbe479c0048cfa911179, type: 3}
+    squintSprite: {fileID: 21300000, guid: 3ec15d1a31f041746987b9a38f5671ec, type: 3}
+    happySprite: {fileID: 21300000, guid: 2ab7631572e9c9b48851a57b574818a3, type: 3}
   spawnWeights: 200000001a000000140000000d00000009000000i
-  finalMergeScore: 200
+  finalMergeScore: 400
