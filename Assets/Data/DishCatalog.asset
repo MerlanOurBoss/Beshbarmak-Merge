@@ -194,11 +194,11 @@ MonoBehaviour:
     factEn: '''Beshbarmak'' means ''five fingers'': it''s eaten by hand, and the sheep''s head goes to the most honoured guest.'
     color: {r: 0.9490196, g: 0.76862746, b: 0.28235295, a: 1}
     radius: 118
-    score: 160
+    score: 600
     sprite: {fileID: 21300000, guid: c2094376d8133414da4158d52773a13b, type: 3}
     blinkSprite: {fileID: 0}
     scaredSprite: {fileID: 21300000, guid: b2ac2d95a937bbe479c0048cfa911179, type: 3}
     squintSprite: {fileID: 21300000, guid: 3ec15d1a31f041746987b9a38f5671ec, type: 3}
     happySprite: {fileID: 21300000, guid: 2ab7631572e9c9b48851a57b574818a3, type: 3}
-  spawnWeights: 200000001a000000140000000d00000009000000i
-  finalMergeScore: 400
+  spawnWeights: 1a0000001900000015000000100000000c000000i
+  finalMergeScore: 2500

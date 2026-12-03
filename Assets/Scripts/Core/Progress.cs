@@ -26,6 +26,10 @@ namespace Beshbarmak
         public int dailyMask;
         public int dailyStreak;
         public int streakFreezes;
+        /// <summary>Helpers won by daily challenges, waiting for the next game.</summary>
+        public int bonusSpoons, bonusShakes;
+        /// <summary>Guests served over all games.</summary>
+        public int guestsTotal;
         /// <summary>How many times each dish appeared in the kazan (dropped or made), over all games.</summary>
         public int[] cooked = new int[Achievements.DishCount];
         public int skin;
@@ -261,16 +265,20 @@ namespace Beshbarmak
         public int a; // score / dish level / combo / dish level / guests
         public int b; // how many times (Count only)
 
-        static readonly int[][] Scores = { new[] { 500, 700 }, new[] { 1200, 1500 }, new[] { 2500, 3000 } };
-        static readonly int[][] Dishes = { new[] { 5, 6 }, new[] { 7 }, new[] { 8, 9 } };
-        static readonly int[] Combos = { 3, 4, 5 };
-        static readonly int[] Guests = { 1, 2, 4 };
+        static readonly int[][] Scores = { new[] { 3000, 4000 }, new[] { 7000, 8000 }, new[] { 12000, 15000 } };
+        static readonly int[][] Dishes = { new[] { 7 }, new[] { 8 }, new[] { 9, 10 } };
+        static readonly int[] Combos = { 5, 7, 9 };
+        static readonly int[] Guests = { 3, 6, 10 };
         static readonly (int level, int times)[][] Counts =
         {
-            new[] { (4, 3), (5, 2) },
-            new[] { (5, 3), (6, 2) },
-            new[] { (7, 2), (6, 3) },
+            new[] { (5, 6), (6, 3) },
+            new[] { (6, 6), (7, 3) },
+            new[] { (7, 6), (8, 3) },
         };
+
+        /// <summary>Helpers for the next game: a spoon for the easy one, a shake for the medium one, both for the hard one.</summary>
+        public int RewardSpoons => tier == 1 ? 0 : 1;
+        public int RewardShakes => tier == 0 ? 0 : 1;
 
         /// <summary>Today's three challenges: different kinds, easy to hard.</summary>
         public static DailyChallenge[] For(DateTime date)
@@ -348,18 +356,27 @@ namespace Beshbarmak
         {
             new("first_merge", 1, (s, p) => s.merges),
             new("beshbarmak", 10, (s, p) => s.maxLevel),
+            new("besh5", 5, (s, p) => p.Cooked(DishCount - 1)),
+            new("besh20", 20, (s, p) => p.Cooked(DishCount - 1)),
             new("toy", 1, (s, p) => s.toys),
             new("combo3", 3, (s, p) => s.maxCombo),
             new("combo5", 5, (s, p) => s.maxCombo),
+            new("combo12", 12, (s, p) => s.maxCombo),
             new("score1000", 1000, (s, p) => s.score),
             new("score3000", 3000, (s, p) => s.score),
             new("score6000", 6000, (s, p) => s.score),
+            new("score15000", 15000, (s, p) => s.score),
+            new("score30000", 30000, (s, p) => s.score),
+            new("score50000", 50000, (s, p) => s.score),
             new("album", AlbumStars, (s, p) => p.TotalStars),
             new("no_helpers", 1500, (s, p) => s.helpersUsed == 0 ? s.score : 0),
             new("guests5", 5, (s, p) => s.guestsServed),
+            new("guests100", 100, (s, p) => p.guestsTotal),
             new("feast", 1, (s, p) => s.feasts),
             new("daily3", 3, (s, p) => p.dailyStreak),
+            new("daily14", 14, (s, p) => p.dailyStreak),
             new("games10", 10, (s, p) => p.gamesPlayed),
+            new("games50", 50, (s, p) => p.gamesPlayed),
         };
 
         /// <summary>Unlocks everything that is now done; returns the ids unlocked by this call.</summary>

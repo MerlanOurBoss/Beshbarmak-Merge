@@ -110,24 +110,24 @@ namespace Beshbarmak.Tests
         [Test]
         public void EachChargeCostsMoreThanThePrevious()
         {
-            CollectionAssert.AreEqual(new[] { 300, 700, 1200, 1800, 2500 }, Enumerable.Range(1, 5).Select(HelperBank.Threshold).ToArray());
+            CollectionAssert.AreEqual(new[] { 500, 1600, 3300, 5600, 8500 }, Enumerable.Range(1, 5).Select(HelperBank.Threshold).ToArray());
         }
 
         [Test]
         public void ChargesAreEarnedAtThresholdsAlternating()
         {
             var h = new HelperBank();
-            Assert.AreEqual(0, h.OnScore(299));
-            Assert.AreEqual(1, h.OnScore(300));
+            Assert.AreEqual(0, h.OnScore(499));
+            Assert.AreEqual(1, h.OnScore(500));
             Assert.AreEqual(2, h.Spoons);
-            Assert.AreEqual(0, h.OnScore(699));
-            Assert.AreEqual(1, h.OnScore(700));
+            Assert.AreEqual(0, h.OnScore(1599));
+            Assert.AreEqual(1, h.OnScore(1600));
             Assert.AreEqual(2, h.Shakes);
-            Assert.AreEqual(2, h.OnScore(1800)); // spoon, shake
+            Assert.AreEqual(2, h.OnScore(5600)); // spoon, shake
             Assert.AreEqual(3, h.Spoons);
             Assert.AreEqual(3, h.Shakes);
-            Assert.AreEqual(0, h.OnScore(1800), "the same score must not pay twice");
-            Assert.AreEqual(2500, h.NextThreshold);
+            Assert.AreEqual(0, h.OnScore(5600), "the same score must not pay twice");
+            Assert.AreEqual(8500, h.NextThreshold);
         }
 
         [Test]
@@ -169,13 +169,13 @@ namespace Beshbarmak.Tests
                     seen[(int)c.kind] = true;
                     switch (c.kind)
                     {
-                        case DailyKind.Score: Assert.That(c.a, Is.InRange(500, 3000)); break;
-                        case DailyKind.Dish: Assert.That(c.a, Is.InRange(5, 9)); break;
-                        case DailyKind.Combo: Assert.That(c.a, Is.InRange(3, 5)); break;
-                        case DailyKind.Guests: Assert.That(c.a, Is.InRange(1, 4)); break;
+                        case DailyKind.Score: Assert.That(c.a, Is.InRange(3000, 15000)); break;
+                        case DailyKind.Dish: Assert.That(c.a, Is.InRange(7, 10)); break;
+                        case DailyKind.Combo: Assert.That(c.a, Is.InRange(5, 9)); break;
+                        case DailyKind.Guests: Assert.That(c.a, Is.InRange(3, 10)); break;
                         case DailyKind.Count:
-                            Assert.That(c.a, Is.InRange(4, 7));
-                            Assert.That(c.b, Is.InRange(2, 3));
+                            Assert.That(c.a, Is.InRange(5, 8));
+                            Assert.That(c.b, Is.InRange(3, 6));
                             break;
                     }
                 }
@@ -190,7 +190,16 @@ namespace Beshbarmak.Tests
             for (int i = 0; i < 200; i++)
                 foreach (var c in DailyChallenge.For(start.AddDays(i)))
                     if (c.kind == DailyKind.Score)
-                        Assert.That(c.a, c.tier == 0 ? Is.LessThan(1000) : c.tier == 1 ? Is.InRange(1000, 2000) : Is.GreaterThan(2000));
+                        Assert.That(c.a, c.tier == 0 ? Is.LessThan(5000) : c.tier == 1 ? Is.InRange(5000, 10000) : Is.GreaterThan(10000));
+        }
+
+        [Test]
+        public void HarderTiersPayMore()
+        {
+            (int, int) Reward(int tier) { var c = new DailyChallenge { tier = tier }; return (c.RewardSpoons, c.RewardShakes); }
+            Assert.AreEqual((1, 0), Reward(0));
+            Assert.AreEqual((0, 1), Reward(1));
+            Assert.AreEqual((1, 1), Reward(2));
         }
 
         [Test]
@@ -443,6 +452,13 @@ namespace Beshbarmak.Tests
                 Assert.AreEqual(Holes(Lang.Ru), Holes(Lang.En), key);
             }
         }
+
+        [TestCase(SystemLanguage.Russian, Lang.Ru)]
+        [TestCase(SystemLanguage.Unknown, Lang.Ru)] // Kazakh too
+        [TestCase(SystemLanguage.English, Lang.En)]
+        [TestCase(SystemLanguage.German, Lang.En)]
+        public void FirstLaunchLanguageFollowsTheSystem(SystemLanguage system, Lang expected) =>
+            Assert.AreEqual(expected, Loc.ForSystem(system));
 
         [Test]
         public void ToggleCyclesThroughAllLanguages()

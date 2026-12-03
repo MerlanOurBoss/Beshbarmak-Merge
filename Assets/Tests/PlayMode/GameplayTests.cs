@@ -12,7 +12,7 @@ namespace Beshbarmak.Tests
     /// </summary>
     public class GameplayTests
     {
-        static readonly string[] Keys = { "dk_profile", "dk_best", "dk_lang", "dk_music", "dk_sfx" };
+        static readonly string[] Keys = { "dk_profile", "dk_best", "dk_game", "dk_lang", "dk_music", "dk_sfx" };
         readonly string[] saved = new string[Keys.Length];
         GameController game;
 
@@ -21,14 +21,22 @@ namespace Beshbarmak.Tests
         {
             for (int i = 0; i < Keys.Length; i++) saved[i] = PlayerPrefs.HasKey(Keys[i]) ? Read(Keys[i]) : null;
             PlayerPrefs.DeleteKey("dk_profile");
+            PlayerPrefs.DeleteKey("dk_best");
+            SavedGame.Clear();
             PlayerPrefs.SetFloat("dk_music", 0f); // quiet tests
             PlayerPrefs.SetFloat("dk_sfx", 0f);
+            yield return LoadGame();
+            game.NewGame();
+        }
+
+        IEnumerator LoadGame()
+        {
             SceneManager.LoadScene("Game");
             yield return null;
             yield return null;
             game = Object.FindAnyObjectByType<GameController>();
             Assert.IsNotNull(game, "GameController not found in the Game scene");
-            game.NewGame();
+            game.SaveOnExit = false;
         }
 
         [UnityTearDown]
@@ -86,10 +94,14 @@ namespace Beshbarmak.Tests
         {
             game.SpawnForTest(10, World.U(260, 700));
             game.SpawnForTest(10, World.U(262, 480));
+            game.SpawnForTest(0, World.U(80, 560));
+            game.SpawnForTest(GameController.ToyClearsUpTo, World.U(430, 560));
+            game.SpawnForTest(GameController.ToyClearsUpTo + 1, World.U(400, 300));
             yield return Wait(1.2f);
-            Assert.AreEqual(0, game.BodyCount);
             Assert.AreEqual(1, game.Stats.toys);
-            Assert.AreEqual(400, game.Score);
+            Assert.AreEqual(game.catalog.finalMergeScore, game.Score);
+            Assert.AreEqual(1, game.BodyCount, "the small dishes are eaten too");
+            Assert.AreEqual(GameController.ToyClearsUpTo + 1, game.Bodies[0].Level);
         }
 
         [UnityTest]
@@ -167,6 +179,152 @@ namespace Beshbarmak.Tests
             Assert.IsTrue(game.modals.over.IsOpen);
             Assert.AreEqual(0f, Time.timeScale, "the game is paused behind the dialog");
             Assert.AreEqual(1, game.Profile.gamesPlayed);
+        }
+
+        [UnityTest]
+        public IEnumerator RestartingInTheMiddleKeepsTheRecord()
+        {
+            yield return Wait(0.3f);
+            game.Drop();
+            game.SpawnForTest(6, World.U(100, 700));
+            game.SpawnForTest(6, World.U(102, 560));
+            yield return Wait(1f);
+            int score = game.Score;
+            Assert.Greater(score, 0);
+            game.SaveAll();
+            game.modals.OnConfirmYes();
+            Assert.AreEqual(0, game.Score);
+            Assert.AreEqual(score, game.Profile.best);
+            Assert.AreEqual(score, ProfileStore.Load().best, "written to disk too");
+            Assert.AreEqual(1, game.Profile.gamesPlayed);
+            Assert.IsNull(SavedGame.Load(game.catalog.Count), "the dropped game must not come back");
+
+            game.NewGame(); // nothing was played
+            Assert.AreEqual(1, game.Profile.gamesPlayed);
+        }
+
+        [UnityTest]
+        public IEnumerator UnfinishedGameContinuesAfterReload()
+        {
+            yield return Wait(0.3f);
+            game.SpawnForTest(6, World.U(150, 700));
+            game.SpawnForTest(6, World.U(152, 560));
+            game.Drop();
+            game.UseShake();
+            yield return Wait(3f);
+            game.SetGuestForTest(5, 2);
+            game.Guest.served = 1;
+            game.SetQueueForTest(2, 4);
+            int score = game.Score, bodies = game.BodyCount, dropped = game.Dropped;
+            float time = game.GameTime;
+            Assert.AreEqual(1, game.Stats.made[7], "the two kazy merged");
+            Vector2 pos = First(7).Rb.position;
+            game.SaveAll();
+
+            yield return LoadGame();
+            Assert.AreEqual(score, game.Score);
+            Assert.AreEqual(bodies, game.BodyCount);
+            Assert.AreEqual(dropped, game.Dropped);
+            Assert.AreEqual(1, game.Stats.made[7]);
+            Assert.AreEqual(7, game.MaxLevel);
+            Assert.GreaterOrEqual(game.GameTime, time);
+            Assert.AreEqual(2, game.Current);
+            Assert.AreEqual(4, game.Next);
+            Assert.AreEqual(5, game.Guest.level);
+            Assert.AreEqual(1, game.Guest.served);
+            Assert.AreEqual(0, game.Helpers.Shakes, "the used helper stays used");
+            Assert.Less((First(7).Rb.position - pos).magnitude, 0.3f, "dishes lie where they were");
+        }
+
+        DishBody First(int level)
+        {
+            foreach (var b in game.Bodies) if (b.Level == level) return b;
+            return null;
+        }
+
+        [UnityTest]
+        public IEnumerator ClosingDuringTheRescueOfferKeepsTheOffer()
+        {
+            yield return Wait(0.3f);
+            game.Drop();
+            Stuck(game, 6, 120);
+            yield return Until(() => game.modals.rescue.IsOpen);
+            game.SaveAll();
+            yield return LoadGame();
+            Assert.AreEqual(1, game.Dropped, "the game continues");
+            Assert.IsFalse(game.RescueUsed, "the player hasn't answered yet");
+        }
+
+        [UnityTest]
+        public IEnumerator ClosingDuringTheEndingDoesNotContinueTheGame()
+        {
+            yield return Wait(0.3f);
+            game.Drop();
+            game.SaveAll();
+            game.TriggerEnd();
+            game.SaveAll();
+            Assert.IsNull(SavedGame.Load(game.catalog.Count));
+            Assert.AreEqual(1, game.Profile.gamesPlayed);
+            yield return Until(() => game.Phase == GameController.State.Over);
+            game.modals.OnAgain();
+            Assert.AreEqual(1, game.Profile.gamesPlayed, "counted once");
+        }
+
+        [UnityTest]
+        public IEnumerator DailyChallengesGiveHelpersForTheNextGameOnly()
+        {
+            yield return Wait(0.3f);
+            game.Drop();
+            game.Stats.score = 1000000; // enough for every kind of challenge
+            game.Stats.maxLevel = game.Stats.maxCombo = game.Stats.guestsServed = 100;
+            for (int i = 0; i < game.Stats.made.Length; i++) game.Stats.made[i] = 100;
+            game.TriggerEnd();
+            Assert.AreEqual(DailyChallenge.PerDay, game.Profile.DailyDoneCount(GameController.Today));
+            Assert.AreEqual(2, game.Profile.bonusSpoons);
+            Assert.AreEqual(2, game.Profile.bonusShakes);
+
+            for (int i = 0; i < 2; i++) // a restart before the first drop must not lose the gift
+            {
+                game.NewGame();
+                Assert.AreEqual(HelperBank.StartCharges + 2, game.Helpers.Spoons);
+                Assert.AreEqual(HelperBank.StartCharges + 2, game.Helpers.Shakes);
+            }
+            yield return Wait(0.3f);
+            game.Drop();
+            Assert.AreEqual(0, game.Profile.bonusSpoons + game.Profile.bonusShakes);
+            game.NewGame();
+            Assert.AreEqual(HelperBank.StartCharges, game.Helpers.Spoons, "the gift is for one game");
+        }
+
+        [UnityTest]
+        public IEnumerator GameFromAnotherDayDoesNotCountForTodaysChallenges()
+        {
+            yield return Wait(0.3f);
+            game.Drop();
+            Assert.IsTrue(game.DailyCounts);
+            game.SaveAll();
+            var s = SavedGame.Load(game.catalog.Count);
+            s.day = "2020-01-01";
+            s.stats.score = 1000000;
+            s.stats.maxLevel = s.stats.maxCombo = s.stats.guestsServed = 100;
+            s.Save();
+            yield return LoadGame();
+            Assert.IsFalse(game.DailyCounts);
+            StringAssert.Contains(Loc.T("dailyOldGame"), Modals.DailyText(game, game.catalog));
+            game.TriggerEnd();
+            Assert.AreEqual(0, game.Profile.DailyDoneCount(GameController.Today));
+            game.NewGame();
+            Assert.IsTrue(game.DailyCounts);
+        }
+
+        [UnityTest]
+        public IEnumerator BrokenSaveStartsANewGame()
+        {
+            PlayerPrefs.SetString(SavedGame.Key, "{\"dishes\":[{\"level\":99}]}");
+            yield return LoadGame();
+            Assert.AreEqual(0, game.Dropped);
+            Assert.AreEqual(0, game.BodyCount);
+            Assert.AreEqual(GameController.State.Play, game.Phase);
         }
 
         [UnityTest]

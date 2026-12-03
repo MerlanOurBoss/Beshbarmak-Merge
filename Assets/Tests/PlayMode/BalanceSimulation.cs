@@ -24,7 +24,7 @@ namespace Beshbarmak.Tests
     {
         const float Dt = 1f / 120f;
         const float MaxGameSeconds = 1800f;
-        static readonly string[] Keys = { "dk_profile", "dk_best", "dk_music", "dk_sfx" };
+        static readonly string[] Keys = { "dk_profile", "dk_best", "dk_game", "dk_music", "dk_sfx" };
 
         [UnityTest, Explicit, Timeout(7200000)]
         public IEnumerator Balance_200Games() => Run(200, "report.md", true);
@@ -42,6 +42,7 @@ namespace Beshbarmak.Tests
             public int guestsCome, guestsServed, guestsLeft;
             public float seconds;
             public bool rescued, capped;
+            public GameStats stats;
             public int starsAfter, achievementsAfter;
         }
 
@@ -51,6 +52,7 @@ namespace Beshbarmak.Tests
             PlayerPrefs.SetFloat("dk_music", 0f);
             PlayerPrefs.SetFloat("dk_sfx", 0f);
             PlayerPrefs.DeleteKey("dk_profile");
+            SavedGame.Clear();
             var oldMode = Physics2D.simulationMode;
             var results = new List<GameResult>();
             var unlockGame = new int[Skins.All.Length];
@@ -64,6 +66,7 @@ namespace Beshbarmak.Tests
                 Assert.IsNotNull(game);
                 Physics2D.simulationMode = SimulationMode2D.Script;
                 game.SimDriven = true;
+                game.SaveOnExit = false;
                 game.GuestsEnabled = guests;
                 var profile = new Profile();
                 game.SetProfileForSim(profile);
@@ -88,7 +91,7 @@ namespace Beshbarmak.Tests
                         score = game.Score, maxLevel = game.MaxLevel, drops = game.Dropped, maxCombo = s.maxCombo,
                         toys = s.toys, feasts = s.feasts, helpers = s.helpersUsed, guestsCome = s.guestsCome,
                         guestsServed = s.guestsServed, guestsLeft = s.guestsLeft, seconds = game.GameTime,
-                        rescued = game.RescueUsed, capped = game.Phase != GameController.State.Over,
+                        stats = s, rescued = game.RescueUsed, capped = game.Phase != GameController.State.Over,
                         starsAfter = profile.TotalStars, achievementsAfter = profile.achievements.Count,
                     };
                     results.Add(r);
@@ -315,6 +318,16 @@ namespace Beshbarmak.Tests
                 if (atLeast == 0) continue;
                 sb.AppendLine($"| {lv} {names[lv]} | {Pct(here, n)} | {Pct(atLeast, n)} |");
             }
+            sb.AppendLine();
+
+            sb.AppendLine("## Daily challenges: share of games that do them");
+            sb.AppendLine();
+            sb.AppendLine("| Kind | Easy | Medium | Hard |");
+            sb.AppendLine("|---|---|---|---|");
+            var variants = Enumerable.Range(0, 1500).SelectMany(d => DailyChallenge.For(new DateTime(2026, 1, 1).AddDays(d))).Distinct().ToList();
+            foreach (DailyKind kind in Enum.GetValues(typeof(DailyKind)))
+                sb.AppendLine($"| {kind} | " + string.Join(" | ", Enumerable.Range(0, DailyChallenge.PerDay).Select(t => string.Join(", ",
+                    variants.Where(c => c.kind == kind && c.tier == t).OrderBy(c => c.a).Select(c => $"{c.a}{(c.b > 0 ? "×" + c.b : "")}: {Pct(rs.Count(r => c.IsDone(r.stats)), n)}")))) + " |");
             sb.AppendLine();
 
             sb.AppendLine("## Progress over many games (one player profile)");

@@ -208,9 +208,18 @@ namespace Beshbarmak
                 string text = game.Daily[i].Describe(cat);
                 if (game.Profile.DailyDone(GameController.Today, i))
                     sb.Append("<color=#2e8b3a>").Append(text).Append(" — ").Append(Loc.T("dailyDone")).Append("</color>");
-                else sb.Append(text);
+                else sb.Append(text).Append("  <color=#b4622d>").Append(RewardText(game.Daily[i].RewardSpoons, game.Daily[i].RewardShakes)).Append("</color>");
             }
+            if (!game.DailyCounts && game.Phase == GameController.State.Play && game.Profile.DailyDoneCount(GameController.Today) < game.Daily.Length)
+                sb.Append("\n<i>").Append(Loc.T("dailyOldGame")).Append("</i>");
             return sb.ToString();
+        }
+
+        /// <summary>"+1 spoon, +1 shake".</summary>
+        public static string RewardText(int spoons, int shakes)
+        {
+            string a = spoons > 0 ? Loc.F("rewardSpoon", spoons) : "", b = shakes > 0 ? Loc.F("rewardShake", shakes) : "";
+            return a != "" && b != "" ? $"{a}, {b}" : a + b;
         }
 
         void FillHelp()

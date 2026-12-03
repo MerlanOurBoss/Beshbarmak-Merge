@@ -108,7 +108,7 @@ namespace Beshbarmak.EditorTools
                 "'Beshbarmak' means 'five fingers': it's eaten by hand, and the sheep's head goes to the most honoured guest.", "#f2c448"),
         };
         static readonly float[] Radii = { 17, 23, 30, 38, 48, 59, 70, 78, 88, 102, 118 };
-        static readonly int[] Scores = { 1, 3, 6, 10, 16, 25, 38, 56, 80, 115, 160 };
+        static readonly int[] Scores = { 1, 3, 6, 10, 16, 25, 38, 56, 80, 115, 600 };
 
         [MenuItem("Beshbarmak/Rebuild Game Scene")]
         public static void RebuildAll()
@@ -530,8 +530,8 @@ namespace Beshbarmak.EditorTools
             hud.toastGroup.interactable = false;
             Stretch(Img(toast, "Background", Spr("toast")).rectTransform);
             hud.toastIcon = Centered(Img(toast, "Icon", catalog[5].sprite), new Vector2(-128f, 0f), new Vector2(64f, 64f), 0.5f);
-            hud.toastTitle = Centered(Txt(toast, "Title", black, 16, TitleCol, "", align: TextAlignmentOptions.Left), new Vector2(-84f, 13f), new Vector2(246f, 32f), 0f);
-            hud.toastName = Centered(Txt(toast, "Name", black, 24, Ink, "", align: TextAlignmentOptions.Left), new Vector2(-84f, -14f), new Vector2(246f, 32f), 0f);
+            hud.toastTitle = Centered(Txt(toast, "Title", black, 16, TitleCol, "", align: TextAlignmentOptions.Left), new Vector2(-84f, 13f), new Vector2(232f, 32f), 0f);
+            hud.toastName = Centered(Txt(toast, "Name", black, 24, Ink, "", align: TextAlignmentOptions.Left), new Vector2(-84f, -14f), new Vector2(232f, 32f), 0f);
             hud.toastName.enableAutoSizing = true;
             hud.toastName.fontSizeMin = 11;
             hud.toastName.fontSizeMax = 24;

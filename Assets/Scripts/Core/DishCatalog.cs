@@ -38,10 +38,10 @@ namespace Beshbarmak
         public DishInfo[] dishes;
 
         [Tooltip("Relative chance of each of the first levels appearing in the hand.")]
-        public int[] spawnWeights = { 32, 26, 20, 13, 9 };
+        public int[] spawnWeights = { 26, 25, 21, 16, 12 };
 
         [Tooltip("Points for merging two dishes of the last level.")]
-        public int finalMergeScore = 400;
+        public int finalMergeScore = 2500;
 
         public int Count => dishes.Length;
         public int MaxLevel => dishes.Length - 1;

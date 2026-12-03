@@ -28,8 +28,8 @@ namespace Beshbarmak
             {
                 if (lang == null)
                 {
-                    int i = Array.IndexOf(Codes, PlayerPrefs.GetString(PrefKey, "ru"));
-                    lang = i < 0 ? Lang.Ru : (Lang)i;
+                    int i = Array.IndexOf(Codes, PlayerPrefs.GetString(PrefKey, ""));
+                    lang = i < 0 ? ForSystem(Application.systemLanguage) : (Lang)i;
                 }
                 return lang.Value;
             }
@@ -40,6 +40,16 @@ namespace Beshbarmak
                 Changed?.Invoke();
             }
         }
+
+        /// <summary>
+        /// Language of the first launch. Unity has no Kazakh in <see cref="SystemLanguage"/> and reports it as
+        /// Unknown, so that stays Russian, with the ҚАЗ button in sight.
+        /// </summary>
+        public static Lang ForSystem(SystemLanguage system) => system switch
+        {
+            SystemLanguage.Unknown or SystemLanguage.Russian or SystemLanguage.Belarusian or SystemLanguage.Ukrainian => Lang.Ru,
+            _ => Lang.En,
+        };
 
         /// <summary>Ru → Kz → En → Ru.</summary>
         public static void Toggle() => Lang = (Lang)(((int)Lang + 1) % Codes.Length);

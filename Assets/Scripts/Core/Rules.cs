@@ -89,16 +89,17 @@ namespace Beshbarmak
     /// <summary>
     /// Charges of the two helpers: the spoon (қасық) removes one dish, shaking stirs the kazan.
     /// One of each at the start, then more for points, alternating. Each next charge costs
-    /// <see cref="StepGrowth"/> points more than the previous one: 300, 700, 1200, 1800…
+    /// <see cref="StepGrowth"/> points more than the previous one: 500, 1600, 3300, 5600…
     /// </summary>
     public class HelperBank
     {
-        public const int FirstStep = 300;
-        public const int StepGrowth = 100;
+        public const int FirstStep = 500;
+        public const int StepGrowth = 600;
         public const int StartCharges = 1;
 
         public int Spoons { get; private set; }
         public int Shakes { get; private set; }
+        public int RewardsGiven => rewardsGiven;
         int rewardsGiven;
 
         public HelperBank() => Reset();
@@ -108,6 +109,14 @@ namespace Beshbarmak
             Spoons = StartCharges;
             Shakes = StartCharges;
             rewardsGiven = 0;
+        }
+
+        /// <summary>Continues a saved game.</summary>
+        public void Restore(int spoons, int shakes, int given)
+        {
+            Spoons = spoons;
+            Shakes = shakes;
+            rewardsGiven = given;
         }
 
         /// <summary>Score needed for the k-th earned charge (k from 1).</summary>
@@ -143,17 +152,18 @@ namespace Beshbarmak
 
     /// <summary>
     /// A guest (қонақ) who asks for a dish. Tapping the guest card serves a matching dish from the kazan:
-    /// it leaves the kazan and pays <see cref="PointsPerScore"/>× its points. Guests are rare and ask for a dish
-    /// near the biggest made so far, so serving takes some effort (the balance bot showed that frequent guests
-    /// who also gave a helper made games endless).
+    /// it leaves the kazan and pays <see cref="PointsPerScore"/>× its points. Guests are rare and never ask for more
+    /// than <see cref="MaxOrderLevel"/>: the balance bot showed that frequent guests who also gave a helper made games
+    /// endless, and that guests asking for big dishes ate more than half of what a beshbarmak is made of.
     /// </summary>
+    [System.Serializable]
     public class GuestOrder
     {
         public const int FirstAfterDrops = 12;
         public const int GapDrops = 25;
         public const float Patience = 30f;
-        public const int PointsPerScore = 8;
-        public const int MaxOrderLevel = 7;
+        public const int PointsPerScore = 4;
+        public const int MaxOrderLevel = 5;
 
         public int level;
         public int need;
@@ -191,6 +201,7 @@ namespace Beshbarmak
     }
 
     /// <summary>What happened during one game; used by achievements and the daily challenge.</summary>
+    [System.Serializable]
     public class GameStats
     {
         public int score;
@@ -203,7 +214,7 @@ namespace Beshbarmak
         public int guestsCome;
         public int guestsLeft;
         public int feasts;
-        public readonly int[] made;
+        public int[] made; // not readonly: JsonUtility skips readonly fields
 
         public GameStats(int dishCount) => made = new int[dishCount];
     }

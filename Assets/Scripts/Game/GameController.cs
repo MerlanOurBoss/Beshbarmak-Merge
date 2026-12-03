@@ -20,6 +20,8 @@ namespace Beshbarmak
         public const float DropCooldown = 0.5f;
         public const float OverDelay = 2.4f;
         public const int RescueRemoves = 3;
+        /// <summary>A toy (two beshbarmaks) also clears every dish up to this level from the kazan.</summary>
+        public const int ToyClearsUpTo = 4;
         const float KeyboardAimSpeed = 430f;
         /// <summary>Where served dishes fly to: the guest card in the bottom panel (world pixels).</summary>
         static readonly Vector2 GuestCardPx = new(260f, 887f);
@@ -77,7 +79,17 @@ namespace Beshbarmak
         public GameStats Stats { get; private set; }
         public ComboTracker Combo { get; } = new();
         public HelperBank Helpers { get; } = new();
-        public DailyChallenge[] Daily { get; private set; }
+        /// <summary>Today's challenges (also right after midnight).</summary>
+        public DailyChallenge[] Daily
+        {
+            get
+            {
+                if (daily == null || dailyDate != Today) daily = DailyChallenge.For(dailyDate = Today);
+                return daily;
+            }
+        }
+        /// <summary>A game started on another day doesn't count for today's challenges.</summary>
+        public bool DailyCounts => gameDay == Profile.DayKey(Today);
         public static DateTime Today => DateTime.Now.Date;
 
         readonly List<DishBody> bodies = new();
@@ -88,6 +100,12 @@ namespace Beshbarmak
         float cooldown, overT, endTimer;
         bool danger, pressing;
         int lastDropped = -1, guestDropsLeft;
+        bool resultSaved, isRecord;
+        int previousBest;
+        DailyChallenge[] daily;
+        DateTime dailyDate;
+        string gameDay = "";
+        float nextAutoSave;
 
         static readonly Color PopupColor = Hex.C("#fff3b0");
         static readonly Color ComboColor = Hex.C("#ff9a3c");
@@ -99,17 +117,104 @@ namespace Beshbarmak
             Time.fixedDeltaTime = 1f / 120f;
             Application.targetFrameRate = 60;
             Profile = ProfileStore.Load();
-            Daily = DailyChallenge.For(Today);
         }
 
         void Start()
         {
             if (kazanSkin != null) kazanSkin.Apply(Profile.skin);
             NewGame();
+            var saved = SavedGame.Load(catalog.Count);
+            if (saved != null) Continue(saved);
+        }
+
+        // ------------------------------------------------------------------ saving an unfinished game
+
+        /// <summary>Tests switch this off, so closing play mode doesn't overwrite the player's progress.</summary>
+        internal bool SaveOnExit { get; set; } = true;
+
+        void OnApplicationPause(bool paused)
+        {
+            if (paused && SaveOnExit) SaveAll();
+        }
+
+        void OnApplicationQuit()
+        {
+            if (SaveOnExit) SaveAll();
+        }
+
+        /// <summary>A browser closes the tab without telling the game, so there it is saved every few seconds.</summary>
+        void AutoSave()
+        {
+            if (Application.platform != RuntimePlatform.WebGLPlayer || !SaveOnExit || Time.unscaledTime < nextAutoSave) return;
+            nextAutoSave = Time.unscaledTime + 5f;
+            SaveAll();
+        }
+
+        internal void SaveAll()
+        {
+            if (Profile == null) return;
+            if (Phase == State.Play && Dropped > 0) Snapshot().Save();
+            SaveProfile(); // also flushes PlayerPrefs
+        }
+
+        SavedGame Snapshot()
+        {
+            var dishes = new List<SavedGame.Dish>();
+            foreach (var b in bodies)
+                if (!b.Dead)
+                    dishes.Add(new SavedGame.Dish
+                    {
+                        level = b.Level, pos = b.Rb.position, rot = b.Rb.rotation,
+                        vel = b.Rb.linearVelocity, spin = b.Rb.angularVelocity,
+                    });
+            return new SavedGame
+            {
+                day = gameDay,
+                score = Score, current = Current, next = Next, lastDropped = lastDropped, dropped = Dropped,
+                maxLevel = MaxLevel, guestDropsLeft = guestDropsLeft,
+                spoons = Helpers.Spoons, shakes = Helpers.Shakes, rewardsGiven = Helpers.RewardsGiven,
+                gameTime = GameTime, feastLeft = FeastLeft, overT = overT, swapped = Swapped,
+                rescueUsed = RescueUsed && !modals.rescue.IsOpen, // not answered yet: it will be offered again
+                hasGuest = Guest != null, guest = Guest,
+                discovered = Discovered, stats = Stats, dishes = dishes.ToArray(),
+            };
+        }
+
+        void Continue(SavedGame s)
+        {
+            hud.ResetTransient(); // the gift toast belongs to the next new game
+            gameDay = s.day;
+            Score = s.score;
+            GameTime = s.gameTime;
+            overT = s.overT;
+            Dropped = s.dropped;
+            MaxLevel = s.maxLevel;
+            Swapped = s.swapped;
+            RescueUsed = s.rescueUsed;
+            FeastLeft = s.feastLeft;
+            Guest = s.hasGuest ? s.guest : null;
+            guestDropsLeft = s.guestDropsLeft;
+            Discovered = s.discovered;
+            Stats = s.stats;
+            Helpers.Restore(s.spoons, s.shakes, s.rewardsGiven);
+            Current = s.current;
+            Next = s.next;
+            lastDropped = s.lastDropped;
+            foreach (var d in s.dishes)
+            {
+                var b = Spawn(d.level, d.pos, false);
+                b.transform.rotation = Quaternion.Euler(0f, 0f, d.rot);
+                b.Rb.rotation = d.rot;
+                b.Rb.linearVelocity = d.vel;
+                b.Rb.angularVelocity = d.spin;
+            }
         }
 
         public void NewGame()
         {
+            if (Dropped > 0) SaveResult(); // restarted in the middle: the score still counts
+            resultSaved = false;
+
             foreach (var b in bodies) if (b != null) Destroy(b.gameObject);
             bodies.Clear();
             endQueue.Clear();
@@ -134,8 +239,13 @@ namespace Beshbarmak
             Discovered = new bool[catalog.Count];
             Stats = new GameStats(catalog.Count);
             Combo.Reset();
+            gameDay = Profile.DayKey(Today);
             Helpers.Reset();
-            Daily = DailyChallenge.For(Today);
+            if (Profile.bonusSpoons + Profile.bonusShakes > 0)
+            {
+                Helpers.Restore(HelperBank.StartCharges + Profile.bonusSpoons, HelperBank.StartCharges + Profile.bonusShakes, 0);
+                hud.Toast(Loc.T("giftToast"), Modals.RewardText(Profile.bonusSpoons, Profile.bonusShakes), hud.starSprite, 2.4f, false);
+            }
             Phase = State.Play;
             Current = Random.Range(0, 3);
             lastDropped = -1;
@@ -198,6 +308,11 @@ namespace Beshbarmak
             Next = RandomLevel();
             cooldown = DropCooldown;
             Dropped++;
+            if (Dropped == 1 && Profile.bonusSpoons + Profile.bonusShakes > 0)
+            {
+                Profile.bonusSpoons = Profile.bonusShakes = 0; // spent only once the game has really begun
+                SaveProfile();
+            }
             Swapped = false;
             sfx.Thump(0.16f);
             if (GuestsEnabled && Guest == null && --guestDropsLeft <= 0) CallGuest();
@@ -255,6 +370,8 @@ namespace Beshbarmak
                 hud.Toast(Loc.T("toy"), Loc.T("toySub"), catalog[level].sprite, 2.6f, true);
                 sfx.Toy();
                 shake.Shake(10f, 0.5f);
+                foreach (var d in bodies.ToArray())
+                    if (!d.Dead && d.Level <= ToyClearsUpTo) Discard(d);
             }
             else
             {
@@ -304,7 +421,7 @@ namespace Beshbarmak
                 // above the new dish, so it doesn't cover the "+N"
                 float lift = (Mathf.Min(catalog[level].radius, 60f) + 22f) / World.PPU;
                 int shown = Mathf.Min(combo, ComboTracker.MaxMultiplier);
-                hud.Popup(Loc.F("combo", shown), pos + new Vector2(0f, lift), 15f + shown * 2f, ComboColor);
+                hud.Popup(Loc.F("combo", combo), pos + new Vector2(0f, lift), 15f + shown * 2f, ComboColor);
             }
             if (Helpers.OnScore(Score) > 0)
             {
@@ -317,11 +434,13 @@ namespace Beshbarmak
         void CheckProgress()
         {
             bool changed = false;
-            for (int i = 0; i < Daily.Length; i++)
+            for (int i = 0; DailyCounts && i < Daily.Length; i++)
             {
                 if (Profile.DailyDone(Today, i) || !Daily[i].IsDone(Stats)) continue;
                 Profile.CompleteDaily(Today, i);
-                hud.Toast(Loc.T("dailyToast"), Daily[i].Describe(catalog), hud.starSprite, 2.6f, false);
+                Profile.bonusSpoons += Daily[i].RewardSpoons;
+                Profile.bonusShakes += Daily[i].RewardShakes;
+                hud.Toast(Loc.T("dailyToast"), Loc.F("dailyGift", Modals.RewardText(Daily[i].RewardSpoons, Daily[i].RewardShakes)), hud.starSprite, 2.6f, false);
                 sfx.Achievement();
                 changed = true;
             }
@@ -417,6 +536,7 @@ namespace Beshbarmak
             if (Guest.Done)
             {
                 Stats.guestsServed++;
+                Profile.guestsTotal++;
                 sfx.Achievement();
                 hud.Toast(Loc.T("guestThanks"), Loc.T("guestPleased"), catalog[level].sprite, 2f, false);
                 GuestGone();
@@ -442,10 +562,16 @@ namespace Beshbarmak
             if (!Helpers.TryUse(Helper.Spoon)) return;
             Stats.helpersUsed++;
             SpoonMode = false;
+            Discard(b);
+            sfx.Spoon();
+        }
+
+        /// <summary>Takes a dish out of the kazan with a burst and no points.</summary>
+        void Discard(DishBody b)
+        {
             b.Dead = true;
             fx.Burst(b.Rb.position, b.TargetRadiusPx, catalog[b.Level].color, 18);
             fx.Ring(b.Rb.position, b.TargetRadiusPx, 0.4f);
-            sfx.Spoon();
             Remove(b);
         }
 
@@ -471,14 +597,7 @@ namespace Beshbarmak
             if (Phase != State.Play) return;
             var sorted = new List<DishBody>(bodies);
             sorted.Sort((a, b) => TopPx(a).CompareTo(TopPx(b)));
-            for (int i = 0; i < RescueRemoves && i < sorted.Count; i++)
-            {
-                var b = sorted[i];
-                b.Dead = true;
-                fx.Burst(b.Rb.position, b.TargetRadiusPx, catalog[b.Level].color, 18);
-                fx.Ring(b.Rb.position, b.TargetRadiusPx, 0.4f);
-                Remove(b);
-            }
+            for (int i = 0; i < RescueRemoves && i < sorted.Count; i++) Discard(sorted[i]);
             Stats.helpersUsed++;
             overT = 0f;
             danger = false;
@@ -498,6 +617,7 @@ namespace Beshbarmak
             if (SimDriven) return;
             HandleInput();
             if (!Paused) Tick(Time.deltaTime);
+            AutoSave();
             UpdateFieldVisuals();
         }
 
@@ -571,6 +691,7 @@ namespace Beshbarmak
         {
             if (Phase != State.Play) return;
             Phase = State.Ending;
+            SaveResult(); // now, not after the animation: the app may be closed during it
             SpoonMode = false;
             endTimer = 0.7f;
             endQueue.Clear();
@@ -600,15 +721,23 @@ namespace Beshbarmak
             else FinishGame();
         }
 
+        /// <summary>Writes the record and the game count, once per game, and drops the unfinished-game save.</summary>
+        void SaveResult()
+        {
+            if (resultSaved) return;
+            resultSaved = true;
+            previousBest = Profile.best;
+            isRecord = Score > previousBest;
+            if (isRecord) Profile.best = Score;
+            Profile.gamesPlayed++;
+            CheckProgress();
+            SavedGame.Clear();
+            SaveProfile();
+        }
+
         void FinishGame()
         {
             Phase = State.Over;
-            int previousBest = Profile.best;
-            bool isRecord = Score > Profile.best && Score > 0;
-            if (Score > Profile.best) Profile.best = Score;
-            Profile.gamesPlayed++;
-            CheckProgress();
-            SaveProfile();
             modals.ShowOver(Score, Profile.best, isRecord, MaxLevel, previousBest);
         }
 
