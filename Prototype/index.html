@@ -95,6 +95,15 @@ const TAU = Math.PI * 2;
 const FONT = '"Segoe UI", system-ui, -apple-system, Roboto, Arial, sans-serif';
 const WORLD_W = 520, WORLD_H = 940;
 const BOX_L = 40, BOX_R = 480, BOX_TOP = 212, BOX_FLOOR = 812, WALL = 22;
+// овальное дно казана: полуэллипс глубиной BOWL_D, выше него стенки прямые
+const BOWL_D = 200, BOWL_CX = (BOX_L + BOX_R) / 2, BOWL_A = (BOX_R - BOX_L) / 2, BOWL_CY = BOX_FLOOR - BOWL_D;
+const floorAt = x => { const u = Math.min(1, Math.abs(x - BOWL_CX) / BOWL_A); return BOWL_CY + BOWL_D * Math.sqrt(1 - u * u); };
+// [nx, ny, pen] шара о дно: нормаль наружу и глубина проникновения (приближение через градиент эллипса)
+function bowlContact(A) {
+  const u = (A.x - BOWL_CX) / BOWL_A, v = (A.y - BOWL_CY) / BOWL_D, k = Math.hypot(u, v) || 1e-6;
+  const gx = u / BOWL_A, gy = v / BOWL_D, gl = Math.hypot(gx, gy) || 1e-6;
+  return [gx / gl, gy / gl, (k - 1) * k / gl + A.r];
+}
 const DROP_Y = 160, RAIL_Y = 116;
 const G = 2300;
 const RADII = [14, 19, 25, 32, 40, 49, 58, 68, 80, 94, 110];
@@ -261,7 +270,20 @@ function drawBaursak(g, R) {
   poly(g, sh); g.strokeStyle = '#8c4a15'; g.lineWidth = 0.05; g.stroke();
 }
 
+// Кумыс — готовая картинка (kymyz.jpg); пока она не загрузилась, рисуем старый вариант.
+// Внешний край чаши на картинке: центр и радиус в пикселях исходника 2000x2000.
+const KYMYZ_IMG = new Image(), KYMYZ_CX = 998, KYMYZ_CY = 1009, KYMYZ_R = 944;
+KYMYZ_IMG.src = 'kymyz.jpg';
+KYMYZ_IMG.onload = () => { if (typeof buildIcons === 'function' && typeof resize === 'function') { buildIcons(); resize(); } };
 function drawKymyz(g, R) {
+  if (KYMYZ_IMG.complete && KYMYZ_IMG.naturalWidth) {
+    const h = KYMYZ_R / 0.96;
+    g.save(); circ(g, 0, 0, 0.96); g.clip();
+    g.drawImage(KYMYZ_IMG, KYMYZ_CX - h, KYMYZ_CY - h, 2 * h, 2 * h, -1, -1, 2, 2);
+    g.restore();
+    circ(g, 0, 0, 0.955); g.strokeStyle = '#4a1f14'; g.lineWidth = 0.03; g.stroke();
+    return;
+  }
   circ(g, 0, 0, 0.955); g.fillStyle = rg(g, -0.3, -0.35, 0.1, 0, 0, 0.955, [[0, '#ffffff'], [0.8, '#eef3f8'], [1, '#c7d4e3']]); g.fill();
   g.strokeStyle = '#d6a419'; g.lineWidth = 0.028;
   circ(g, 0, 0, 0.9); g.stroke(); circ(g, 0, 0, 0.785); g.stroke();
@@ -307,7 +329,17 @@ function drawSamsa(g, R) {
   poly(g, sh); g.strokeStyle = '#7a3b0f'; g.lineWidth = 0.05; g.stroke();
 }
 
+// Манты — готовая картинка (manty.png, вырезана из фона, прозрачная); пока она не загрузилась, рисуем старый вариант.
+// Круг, в который вписаны манты: центр и радиус в пикселях картинки 1391x1322.
+const MANTY_IMG = new Image(), MANTY_CX = 695, MANTY_CY = 717, MANTY_R = 711;
+MANTY_IMG.src = 'manty.png';
+MANTY_IMG.onload = () => { if (typeof buildIcons === 'function' && typeof resize === 'function') { buildIcons(); resize(); } };
 function drawManty(g, R) {
+  if (MANTY_IMG.complete && MANTY_IMG.naturalWidth) {
+    const k = 0.97 / MANTY_R; // радиус картинки -> 0.97 радиуса блюда
+    g.drawImage(MANTY_IMG, -MANTY_CX * k, -MANTY_CY * k, MANTY_IMG.naturalWidth * k, MANTY_IMG.naturalHeight * k);
+    return;
+  }
   const sh = t => 0.9 + 0.045 * Math.cos(10 * t + 0.3);
   poly(g, sh); g.fillStyle = rg(g, -0.2, -0.3, 0.05, 0, 0, 0.98, [[0, '#fffdf6'], [0.6, '#f5ebd8'], [1, '#d8c39c']]); g.fill();
   g.save(); poly(g, sh); g.clip();
@@ -355,7 +387,17 @@ function drawShelpek(g, R) {
   poly(g, sh); g.strokeStyle = '#a5671f'; g.lineWidth = 0.045; g.stroke();
 }
 
+// Казы — готовая картинка (kazy.png, вырезана из фона вместе с завязкой); пока она не загрузилась, рисуем старый вариант.
+// Круг, в который вписано кольцо: центр и радиус в пикселях картинки 1905x1868.
+const KAZY_IMG = new Image(), KAZY_CX = 912, KAZY_CY = 996, KAZY_R = 1009;
+KAZY_IMG.src = 'kazy.png';
+KAZY_IMG.onload = () => { if (typeof buildIcons === 'function' && typeof resize === 'function') { buildIcons(); resize(); } };
 function drawKazy(g, R) {
+  if (KAZY_IMG.complete && KAZY_IMG.naturalWidth) {
+    const k = 0.98 / KAZY_R;
+    g.drawImage(KAZY_IMG, -KAZY_CX * k, -KAZY_CY * k, KAZY_IMG.naturalWidth * k, KAZY_IMG.naturalHeight * k);
+    return;
+  }
   circ(g, 0, 0, 0.955); g.fillStyle = rg(g, -0.2, -0.25, 0.1, 0, 0, 0.955, [[0, '#7a4328'], [1, '#3f1e10']]); g.fill();
   const fat = t => 0.855 + 0.025 * Math.sin(7 * t + 0.4) + 0.015 * Math.sin(13 * t);
   poly(g, fat); g.fillStyle = rg(g, -0.2, -0.25, 0.05, 0, 0, 0.9, [[0, '#fffaf0'], [1, '#e8d8bc']]); g.fill();
@@ -379,7 +421,20 @@ function drawKazy(g, R) {
   circ(g, 0, 0, 0.955); g.strokeStyle = '#2e140a'; g.lineWidth = 0.045; g.stroke();
 }
 
+// Лагман — готовая картинка (lagman.jpg); пока она не загрузилась, рисуем старый вариант.
+// Внешний край тарелки на картинке: центр и радиус в пикселях исходника 2000x2000.
+const LAGMAN_IMG = new Image(), LAGMAN_CX = 1000, LAGMAN_CY = 1026, LAGMAN_R = 755;
+LAGMAN_IMG.src = 'lagman.jpg';
+LAGMAN_IMG.onload = () => { if (typeof buildIcons === 'function' && typeof resize === 'function') { buildIcons(); resize(); } };
 function drawLagman(g, R) {
+  if (LAGMAN_IMG.complete && LAGMAN_IMG.naturalWidth) {
+    const h = LAGMAN_R / 0.96;
+    g.save(); circ(g, 0, 0, 0.96); g.clip();
+    g.drawImage(LAGMAN_IMG, LAGMAN_CX - h, LAGMAN_CY - h, 2 * h, 2 * h, -1, -1, 2, 2);
+    g.restore();
+    circ(g, 0, 0, 0.955); g.strokeStyle = '#4a1f14'; g.lineWidth = 0.025; g.stroke();
+    return;
+  }
   circ(g, 0, 0, 0.955); g.fillStyle = rg(g, -0.3, -0.35, 0.1, 0, 0, 0.955, [[0, '#6fd8e4'], [0.7, '#1aa0b6'], [1, '#0b6f82']]); g.fill();
   for (let i = 0; i < 18; i++) {
     const a = i / 18 * TAU;
@@ -418,7 +473,20 @@ function drawLagman(g, R) {
   circ(g, 0, 0, 0.955); g.strokeStyle = '#085566'; g.lineWidth = 0.045; g.stroke();
 }
 
+// Қуырдақ (8-е блюдо, раньше палау) — готовая картинка (kuyrdak.jpg); пока она не загрузилась, рисуем старый палау.
+// Внешний край тарелки на картинке: центр и радиус в пикселях исходника 2000x2000.
+const KUYR_IMG = new Image(), KUYR_CX = 1000, KUYR_CY = 1026, KUYR_R = 755;
+KUYR_IMG.src = 'kuyrdak.jpg';
+KUYR_IMG.onload = () => { if (typeof buildIcons === 'function' && typeof resize === 'function') { buildIcons(); resize(); } };
 function drawPalau(g, R) {
+  if (KUYR_IMG.complete && KUYR_IMG.naturalWidth) {
+    const h = KUYR_R / 0.96;
+    g.save(); circ(g, 0, 0, 0.96); g.clip();
+    g.drawImage(KUYR_IMG, KUYR_CX - h, KUYR_CY - h, 2 * h, 2 * h, -1, -1, 2, 2);
+    g.restore();
+    circ(g, 0, 0, 0.955); g.strokeStyle = '#4a1f14'; g.lineWidth = 0.025; g.stroke();
+    return;
+  }
   plateRim(g, R, ['#ffffff', '#eef1f5', '#c9d2dc'], 0, 0, '#d4a52a');
   for (let i = 0; i < 14; i++) {
     const a = i / 14 * TAU;
@@ -461,7 +529,20 @@ function drawPalau(g, R) {
   circ(g, 0, 0, 0.955); g.strokeStyle = '#8d9bab'; g.lineWidth = 0.04; g.stroke();
 }
 
+// Шақ-шақ — готовая картинка (shakshak.jpg); пока она не загрузилась, рисуем старый вариант.
+// Внешний край тарелки на картинке: центр и радиус в пикселях исходника 2000x2000.
+const SHAK_IMG = new Image(), SHAK_CX = 1000, SHAK_CY = 1026, SHAK_R = 755;
+SHAK_IMG.src = 'shakshak.jpg';
+SHAK_IMG.onload = () => { if (typeof buildIcons === 'function' && typeof resize === 'function') { buildIcons(); resize(); } };
 function drawShakshak(g, R) {
+  if (SHAK_IMG.complete && SHAK_IMG.naturalWidth) {
+    const h = SHAK_R / 0.96;
+    g.save(); circ(g, 0, 0, 0.96); g.clip();
+    g.drawImage(SHAK_IMG, SHAK_CX - h, SHAK_CY - h, 2 * h, 2 * h, -1, -1, 2, 2);
+    g.restore();
+    circ(g, 0, 0, 0.955); g.strokeStyle = '#4a1f14'; g.lineWidth = 0.025; g.stroke();
+    return;
+  }
   plateRim(g, R, ['#6fdce6', '#18a2b5', '#0a6d80'], 0, 0, '#f2c94c');
   for (let i = 0; i < 16; i++) {
     const a = i / 16 * TAU;
@@ -498,7 +579,20 @@ function drawShakshak(g, R) {
   circ(g, 0, 0, 0.955); g.strokeStyle = '#075a69'; g.lineWidth = 0.045; g.stroke();
 }
 
+// Бешбармак — готовая картинка (beshbarmak.jpg); пока она не загрузилась, рисуем старый вариант.
+// Тарелка на картинке: центр и радиус в пикселях исходника 2000x2000.
+const BESH_IMG = new Image(), BESH_CX = 1002, BESH_CY = 1004, BESH_R = 752;
+BESH_IMG.src = 'beshbarmak.jpg';
+BESH_IMG.onload = () => { if (typeof buildIcons === 'function' && typeof resize === 'function') { buildIcons(); resize(); } };
 function drawBeshbarmak(g, R) {
+  if (BESH_IMG.complete && BESH_IMG.naturalWidth) {
+    const h = BESH_R / 0.96;
+    g.save(); circ(g, 0, 0, 0.96); g.clip();
+    g.drawImage(BESH_IMG, BESH_CX - h, BESH_CY - h, 2 * h, 2 * h, -1, -1, 2, 2);
+    g.restore();
+    circ(g, 0, 0, 0.955); g.strokeStyle = '#4a1f14'; g.lineWidth = 0.02; g.stroke();
+    return;
+  }
   circ(g, 0, 0, 0.96); g.fillStyle = rg(g, -0.3, -0.35, 0.1, 0, 0, 0.96, [[0, '#4686da'], [0.75, '#1d4f99'], [1, '#123468']]); g.fill();
   g.strokeStyle = '#f2c448'; g.lineWidth = 0.018;
   circ(g, 0, 0, 0.93); g.stroke(); circ(g, 0, 0, 0.8); g.stroke();
@@ -545,33 +639,39 @@ const DISHES = [
   { kz: 'Бауырсақ', ru: 'Баурсак', dRu: 'Пышные пончики, жаренные в казане', dKz: 'Қазанда майға пісірілген бауырсақ', col: '#f0b04a', face: { s: 0.72, y: 0.04, e: 'h', m: 'open' }, draw: drawBaursak },
   { kz: 'Қымыз', ru: 'Кумыс', dRu: 'Напиток из кобыльего молока в кесе', dKz: 'Бие сүтінен ашытылған сусын', col: '#ffffff', face: { s: 0.6, y: 0.02, e: 'n', m: 'o' }, draw: drawKymyz },
   { kz: 'Самса', ru: 'Самса', dRu: 'Пирожок с мясом из тандыра', dKz: 'Тандырда пісірілген етті самса', col: '#e9a248', face: { s: 0.56, y: 0.08, e: 'n', m: 'smile' }, draw: drawSamsa },
-  { kz: 'Мәнті', ru: 'Манты', dRu: 'Большие пельмени на пару', dKz: 'Буға пісірілген етті тағам', col: '#f6eddc', face: { s: 0.58, y: 0.32, e: 'h', m: 'smile' }, draw: drawManty },
+  { kz: 'Мәнті', ru: 'Манты', dRu: 'Большие пельмени на пару', dKz: 'Буға пісірілген етті тағам', col: '#efd598', face: { s: 0.5, y: 0.24, e: 'h', m: 'smile' }, draw: drawManty },
   { kz: 'Шелпек', ru: 'Шельпек', dRu: 'Тонкие лепёшки, жаренные в масле', dKz: 'Майға пісірілген жұқа нан', col: '#f0c468', face: { s: 0.6, y: 0.05, e: 'n', m: 'open' }, draw: drawShelpek },
-  { kz: 'Қазы', ru: 'Казы', dRu: 'Колбаса из конины — деликатес', dKz: 'Жылқы етінен жасалған шұжық', col: '#c24d55', face: { s: 0.5, y: 0.05, e: 'n', m: 'cat', glow: 1 }, draw: drawKazy },
-  { kz: 'Лағман', ru: 'Лагман', dRu: 'Лапша с мясом и овощами', dKz: 'Етті, көкөністі кеспе', col: '#e0763a', face: { s: 0.5, y: 0.05, e: 'n', m: 'open', glow: 1 }, draw: drawLagman },
-  { kz: 'Палау', ru: 'Плов', dRu: 'Рис с мясом, морковью и чесноком', dKz: 'Күріш, ет, сәбіз және сарымсақ', col: '#f0b055', face: { s: 0.44, y: 0.2, e: 'h', m: 'open', glow: 1 }, draw: drawPalau },
-  { kz: 'Шақ-шақ', ru: 'Чак-чак', dRu: 'Сладость из теста в мёду', dKz: 'Балға батырылған тәтті', col: '#f3b94a', face: { s: 0.46, y: 0.05, e: 'n', m: 'smile', glow: 1 }, draw: drawShakshak },
-  { kz: 'Бешбармақ', ru: 'Бешбармак', dRu: 'Главное блюдо праздничного дастархана', dKz: 'Дастарқанның төрі — ұлттық тағам', col: '#f2c448', face: { s: 0.42, y: 0.05, e: 'h', m: 'open', glow: 1 }, draw: drawBeshbarmak },
+  { kz: 'Қазы', ru: 'Казы', dRu: 'Колбаса из конины — деликатес', dKz: 'Жылқы етінен жасалған шұжық', col: '#b5785e', face: { s: 0.6, y: -0.08, e: 'n', m: 'cat' }, draw: drawKazy },
+  { kz: 'Лағман', ru: 'Лагман', dRu: 'Лапша с мясом и овощами', dKz: 'Етті, көкөністі кеспе', col: '#e2c27f', face: { s: 0.6, y: -0.08, e: 'n', m: 'open' }, draw: drawLagman },
+  { kz: 'Қуырдақ', ru: 'Куырдак', dRu: 'Жаркое из мяса, печени и картофеля', dKz: 'Ет, бауыр және картоптан қуырылған тағам', col: '#c98a4b', face: { s: 0.6, y: -0.08, e: 'h', m: 'open' }, draw: drawPalau },
+  { kz: 'Шақ-шақ', ru: 'Чак-чак', dRu: 'Сладость из теста в мёду', dKz: 'Балға батырылған тәтті', col: '#f3b94a', face: { s: 0.6, y: -0.08, e: 'n', m: 'smile' }, draw: drawShakshak },
+  { kz: 'Бешбармақ', ru: 'Бешбармак', dRu: 'Главное блюдо праздничного дастархана', dKz: 'Дастарқанның төрі — ұлттық тағам', col: '#f2c448', face: { s: 0.6, y: -0.08, e: 'h', m: 'open' }, draw: drawBeshbarmak },
 ];
 
 function drawFace(g, f) {
-  g.save(); g.translate(f.x || 0, f.y || 0); g.scale(f.s, f.s);
+  const FACE_K = 1.6; // общий множитель размера лиц
+  g.save(); g.translate(f.x || 0, f.y || 0); g.scale(f.s * FACE_K, f.s * FACE_K);
   const ink = '#2a160c';
   g.fillStyle = 'rgba(255,96,110,0.45)';
   ell(g, -0.44, 0.16, 0.12, 0.07); g.fill(); ell(g, 0.44, 0.16, 0.12, 0.07); g.fill();
   g.lineCap = 'round'; g.lineJoin = 'round';
   for (const sx of [-1, 1]) {
     const ex = sx * 0.27;
-    if (f.glow) { ell(g, ex, 0, 0.13, 0.145); g.fillStyle = 'rgba(255,252,240,0.95)'; g.fill(); }
     if (f.e === 'h') {
       g.beginPath(); g.arc(ex, 0.045, 0.075, Math.PI * 1.12, Math.PI * 1.88);
       g.strokeStyle = ink; g.lineWidth = 0.05; g.stroke();
+    } else if (f.e === 'x') { // зажмурился: > <
+      g.beginPath(); g.moveTo(ex + sx * 0.07, -0.065); g.lineTo(ex - sx * 0.06, 0); g.lineTo(ex + sx * 0.07, 0.065);
+      g.strokeStyle = ink; g.lineWidth = 0.05; g.stroke();
+    } else if (f.e === 'w') { // испуганные круглые глаза
+      ell(g, ex, -0.01, 0.1, 0.12); g.fillStyle = '#fff'; g.fill();
+      g.strokeStyle = ink; g.lineWidth = 0.03; g.stroke();
+      circ(g, ex, 0.01, 0.042); g.fillStyle = ink; g.fill();
     } else {
       ell(g, ex, 0, 0.075, 0.095); g.fillStyle = ink; g.fill();
       circ(g, ex - 0.024, -0.036, 0.03); g.fillStyle = '#fff'; g.fill();
     }
   }
-  if (f.glow) { ell(g, 0, 0.13, 0.16, 0.11); g.fillStyle = 'rgba(255,252,240,0.9)'; g.fill(); }
   g.strokeStyle = ink; g.fillStyle = ink; g.lineWidth = 0.045;
   switch (f.m) {
     case 'smile':
@@ -587,6 +687,23 @@ function drawFace(g, f) {
       g.save(); g.clip(); ell(g, 0, 0.17, 0.065, 0.045); g.fillStyle = '#ff7a85'; g.fill(); g.restore();
       break;
     }
+    case 'big': { // широкая радостная улыбка
+      g.beginPath(); g.moveTo(-0.15, 0.07); g.lineTo(0.15, 0.07); g.arc(0, 0.07, 0.15, 0, Math.PI); g.closePath();
+      g.fillStyle = '#6a1e12'; g.fill();
+      g.save(); g.clip(); ell(g, 0, 0.21, 0.095, 0.06); g.fillStyle = '#ff7a85'; g.fill(); g.restore();
+      break;
+    }
+    case 'wob': { // дрожащий рот
+      g.beginPath(); g.moveTo(-0.11, 0.14);
+      for (let k = 1; k <= 4; k++) g.quadraticCurveTo(-0.11 + (k - 0.5) * 0.055, 0.14 + (k % 2 ? -0.04 : 0.04), -0.11 + k * 0.055, 0.14);
+      g.stroke(); break;
+    }
+  }
+  if (f.sweat) { // капля пота
+    const cx = 0.47, cy = -0.2;
+    g.beginPath(); g.moveTo(cx, cy - 0.12); g.quadraticCurveTo(cx + 0.06, cy - 0.03, cx + 0.05, cy);
+    g.arc(cx, cy, 0.05, 0, Math.PI); g.quadraticCurveTo(cx - 0.06, cy - 0.03, cx, cy - 0.12); g.closePath();
+    g.fillStyle = '#9fdcff'; g.fill(); g.strokeStyle = '#3d8ec4'; g.lineWidth = 0.02; g.stroke();
   }
   g.restore();
 }
@@ -757,7 +874,7 @@ function relax() {
     }
     if (A.x - A.r < BOX_L) A.x = BOX_L + A.r;
     if (A.x + A.r > BOX_R) A.x = BOX_R - A.r;
-    if (A.y + A.r > BOX_FLOOR) A.y = BOX_FLOOR - A.r;
+    if (A.y > BOWL_CY) { const c = bowlContact(A); if (c[2] > 0) { A.x -= c[0] * c[2]; A.y -= c[1] * c[2]; } }
   }
 }
 function step(dt) {
@@ -775,7 +892,7 @@ function step(dt) {
       const A = bodies[i];
       let pen = BOX_L - (A.x - A.r); if (pen > -SLOP) addC(A, null, -1, 0, pen, h);
       pen = (A.x + A.r) - BOX_R; if (pen > -SLOP) addC(A, null, 1, 0, pen, h);
-      pen = (A.y + A.r) - BOX_FLOOR; if (pen > -SLOP) addC(A, null, 0, 1, pen, h);
+      if (A.y > BOWL_CY) { const c = bowlContact(A); if (c[2] > -SLOP) addC(A, null, c[0], c[1], c[2], h); }
       for (let j = i + 1; j < n; j++) {
         const B = bodies[j];
         const dx = B.x - A.x, dy = B.y - A.y, rs = A.r + B.r, d2 = dx * dx + dy * dy;
@@ -878,22 +995,30 @@ function panel(g, x, y, w, h, r = 16) {
   rrect(g, x + 5, y + 5, w - 10, h - 10, r - 5); g.lineWidth = 1; g.strokeStyle = 'rgba(255,206,80,0.25)'; g.stroke();
 }
 // Стенки как решётка юрты — «кереге»
-function kerege(g, x, y, w, h) {
-  g.save(); rrect(g, x, y, w, h, 5); g.clip();
-  const gr = w < h ? g.createLinearGradient(x, 0, x + w, 0) : g.createLinearGradient(0, y, 0, y + h);
-  gr.addColorStop(0, '#5e3417'); gr.addColorStop(0.5, '#9b6433'); gr.addColorStop(1, '#5e3417');
-  g.fillStyle = gr; g.fillRect(x, y, w, h);
-  const st = 15, span = w + h;
-  for (const [col, lw] of [['rgba(40,18,5,0.6)', 5], ['#d9a15c', 2.4]]) {
-    g.strokeStyle = col; g.lineWidth = lw; g.beginPath();
-    for (let o = -span; o <= span; o += st) {
-      g.moveTo(x + o, y); g.lineTo(x + o + h, y + h);
-      g.moveTo(x + o + h, y); g.lineTo(x + o, y + h);
-    }
-    g.stroke();
-  }
+// контур казана: прямые стенки от top вниз, затем овальное дно; off — отступ наружу
+function kazanPath(g, off, top) {
+  const a = BOWL_A + off;
+  g.moveTo(BOWL_CX - a, top); g.lineTo(BOWL_CX - a, BOWL_CY);
+  g.ellipse(BOWL_CX, BOWL_CY, a, BOWL_D + off, 0, Math.PI, 0, true);
+  g.lineTo(BOWL_CX + a, top);
+}
+// гладкие чугунные стенки казана
+function kazanWalls(g, top) {
+  g.save();
+  g.beginPath(); kazanPath(g, WALL, top); g.closePath(); kazanPath(g, 0, top); g.closePath();
+  g.fillStyle = '#2b2d33'; g.fill('evenodd'); g.clip('evenodd');
+  g.beginPath(); kazanPath(g, WALL / 2, top);
+  g.strokeStyle = 'rgba(255,255,255,0.09)'; g.lineWidth = 9; g.stroke();
   g.restore();
-  rrect(g, x, y, w, h, 5); g.strokeStyle = '#3a1f0b'; g.lineWidth = 2; g.stroke();
+  g.beginPath(); kazanPath(g, WALL, top);
+  g.strokeStyle = '#0b0b0d'; g.lineWidth = 2; g.stroke();
+}
+// ушко чугунного казана: толстая дуга наружу у верхнего края стенки
+function kazanEar(g, x, y, dir) {
+  for (const [col, lw] of [['#0b0b0d', 8], ['#3d4047', 5.5], ['rgba(255,255,255,0.22)', 1.6]]) {
+    g.strokeStyle = col; g.lineWidth = lw; g.lineCap = 'round';
+    g.beginPath(); g.arc(x, y, 11, -Math.PI / 2, Math.PI / 2, dir < 0); g.stroke();
+  }
 }
 function buildStatic() {
   const c = staticLayer || document.createElement('canvas');
@@ -905,9 +1030,7 @@ function buildStatic() {
   g.fillStyle = gr; g.fillRect(0, 0, WORLD_W, WORLD_H);
   g.fillStyle = rg(g, 260, 30, 0, 260, 30, 280, [[0, 'rgba(255,214,90,0.38)'], [1, 'rgba(255,214,90,0)']]);
   g.fillRect(0, 0, WORLD_W, WORLD_H);
-  g.strokeStyle = 'rgba(255,214,90,0.1)'; g.lineWidth = 2.2; g.lineCap = 'round';
-  for (let y = 40, row = 0; y < WORLD_H + 40; y += 70, row++)
-    for (let x = (row % 2) * 45; x < WORLD_W + 45; x += 90) { hornPath(g, x, y, 20); g.stroke(); }
+  g.lineCap = 'round';
 
   panel(g, 16, 14, 140, 92); panel(g, 364, 14, 140, 92);
 
@@ -928,28 +1051,29 @@ function buildStatic() {
 
   // внутренность казана
   g.save();
-  g.beginPath(); g.rect(BOX_L, BOX_TOP, BOX_R - BOX_L, BOX_FLOOR - BOX_TOP); g.clip();
+  g.beginPath(); kazanPath(g, 0, BOX_TOP); g.closePath(); g.clip();
   gr = g.createLinearGradient(0, BOX_TOP, 0, BOX_FLOOR);
-  gr.addColorStop(0, 'rgba(8,70,92,0.75)'); gr.addColorStop(1, 'rgba(5,45,62,0.92)');
+  gr.addColorStop(0, '#363840'); gr.addColorStop(1, '#17181c');
   g.fillStyle = gr; g.fillRect(BOX_L, BOX_TOP, BOX_R - BOX_L, BOX_FLOOR - BOX_TOP);
-  g.strokeStyle = 'rgba(255,255,255,0.045)'; g.lineWidth = 2;
-  for (let y = BOX_TOP + 40, row = 0; y < BOX_FLOOR + 40; y += 80, row++)
-    for (let x = BOX_L + (row % 2) * 55; x < BOX_R + 55; x += 110) { hornPath(g, x, y, 26); g.stroke(); }
-  g.fillStyle = rg(g, 260, 520, 120, 260, 520, 420, [[0, 'rgba(0,0,0,0)'], [1, 'rgba(0,10,20,0.35)']]);
+  // блик на чугуне
+  gr = g.createLinearGradient(BOX_L, 0, BOX_R, 0);
+  gr.addColorStop(0, 'rgba(255,255,255,0)'); gr.addColorStop(0.18, 'rgba(255,255,255,0.07)');
+  gr.addColorStop(0.32, 'rgba(255,255,255,0)'); gr.addColorStop(1, 'rgba(255,255,255,0)');
+  g.fillStyle = gr; g.fillRect(BOX_L, BOX_TOP, BOX_R - BOX_L, BOX_FLOOR - BOX_TOP);
+  g.fillStyle = rg(g, 260, 520, 120, 260, 520, 420, [[0, 'rgba(0,0,0,0)'], [1, 'rgba(0,0,0,0.4)']]);
   g.fillRect(BOX_L, BOX_TOP, BOX_R - BOX_L, BOX_FLOOR - BOX_TOP);
   g.restore();
 
-  // стенки-кереге
-  kerege(g, BOX_L - WALL, BOX_FLOOR, BOX_R - BOX_L + WALL * 2, WALL);
-  kerege(g, BOX_L - WALL, BOX_TOP - 10, WALL, BOX_FLOOR - BOX_TOP + 10 + WALL);
-  kerege(g, BOX_R, BOX_TOP - 10, WALL, BOX_FLOOR - BOX_TOP + 10 + WALL);
+  // стенки чугунного казана
+  kazanWalls(g, BOX_TOP - 10);
   g.strokeStyle = 'rgba(255,206,80,0.85)'; g.lineWidth = 2;
-  g.beginPath();
-  g.moveTo(BOX_L, BOX_TOP - 10); g.lineTo(BOX_L, BOX_FLOOR); g.lineTo(BOX_R, BOX_FLOOR); g.lineTo(BOX_R, BOX_TOP - 10);
-  g.stroke();
-  for (const x of [BOX_L - WALL / 2, BOX_R + WALL / 2]) {
-    circ(g, x, BOX_TOP - 14, 9); g.fillStyle = rg(g, x - 3, BOX_TOP - 17, 1, x, BOX_TOP - 14, 9, [[0, '#fff3b0'], [1, '#c98a12']]); g.fill();
-    g.strokeStyle = '#7a4d06'; g.lineWidth = 1.5; g.stroke();
+  g.beginPath(); kazanPath(g, 0, BOX_TOP - 10); g.stroke();
+  kazanEar(g, BOX_L - WALL, BOX_TOP + 16, -1); kazanEar(g, BOX_R + WALL, BOX_TOP + 16, 1);
+  for (const x of [BOX_L - WALL - 3, BOX_R - 3]) {   // утолщённый край-бортик
+    rrect(g, x, BOX_TOP - 16, WALL + 6, 9, 4);
+    gr = g.createLinearGradient(0, BOX_TOP - 16, 0, BOX_TOP - 7);
+    gr.addColorStop(0, '#6a6d76'); gr.addColorStop(1, '#1d1e22');
+    g.fillStyle = gr; g.fill(); g.strokeStyle = '#0b0b0d'; g.lineWidth = 1.5; g.stroke();
   }
 
   // полоса эволюции
@@ -1018,7 +1142,7 @@ function render() {
     const r = RADII[cur], x = aimFor(aimX, cur);
     const k = cooldown > 0 ? clamp(1 - cooldown / COOLDOWN, 0, 1) : 1;
     ctx.strokeStyle = 'rgba(255,255,255,0.28)'; ctx.setLineDash([6, 8]); ctx.lineWidth = 2;
-    ctx.beginPath(); ctx.moveTo(x, DROP_Y + r); ctx.lineTo(x, BOX_FLOOR); ctx.stroke(); ctx.setLineDash([]);
+    ctx.beginPath(); ctx.moveTo(x, DROP_Y + r); ctx.lineTo(x, floorAt(x)); ctx.stroke(); ctx.setLineDash([]);
     ctx.strokeStyle = 'rgba(255,214,90,0.8)'; ctx.lineWidth = 2;
     ctx.beginPath(); ctx.moveTo(x, RAIL_Y); ctx.lineTo(x, DROP_Y - r * k); ctx.stroke();
     rrect(ctx, x - 14, RAIL_Y - 6, 28, 12, 6); ctx.fillStyle = '#f2c448'; ctx.fill();

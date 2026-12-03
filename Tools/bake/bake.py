@@ -49,6 +49,7 @@ TARGETS.update({
     "dash_h": (72, 8),
     "dash_v": (8, 56),
     "white": (8, 8),
+    "glow_v": (8, 64),
     # second wave: helpers, album, polish
     "icon_spoon": (96, 96),
     "icon_shake": (96, 96),
@@ -61,10 +62,18 @@ TARGETS.update({
     "slider_bg": (96, 24),
     "slider_fill": (96, 24),
     "knob": (60, 60),
+    # third wave: the guest (apa) and tutorial arrow
+    "guest_wait": (256, 256),
+    "guest_happy": (256, 256),
+    "guest_sad": (256, 256),
+    "arrow": (64, 80),
 })
 # Closed-eye versions for blinking (only dishes whose eyes are open)
 BLINKING = [0, 2, 3, 5, 6, 7, 9]
 TARGETS.update({f"dishblink_{i:02d}": (DISH_SIZE[i], DISH_SIZE[i]) for i in BLINKING})
+# Emotions: scared (kazan almost full), squint (hard hit), happy (just merged)
+MOODS = ["scared", "squint", "happy"]
+TARGETS.update({f"dish{m}_{i:02d}": (DISH_SIZE[i], DISH_SIZE[i]) for m in MOODS for i in range(len(RADII))})
 
 BAKE_JS = r"""
 const NAME = decodeURIComponent(location.hash.slice(1));
@@ -161,6 +170,11 @@ const T_ = {
   dash_h() { const g = MK(72, 8); g.fillStyle = '#fff'; g.fillRect(0, 0, 40, 8); },
   dash_v() { const g = MK(8, 56); g.fillStyle = '#fff'; g.fillRect(0, 0, 8, 24); },
   white() { const g = MK(8, 8); g.fillStyle = '#fff'; g.fillRect(0, 0, 8, 8); },
+  glow_v() {
+    const g = MK(8, 64), gr = g.createLinearGradient(0, 0, 0, 64);
+    gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(1, 'rgba(255,255,255,0)');
+    g.fillStyle = gr; g.fillRect(0, 0, 8, 64);
+  },
 
   icon_spoon() {
     const g = MK(96, 96); g.scale(4, 4); g.fillStyle = '#fff'; g.strokeStyle = '#fff';
@@ -213,18 +227,91 @@ const T_ = {
     circ(g, 15, 15, 13); g.fillStyle = rg(g, 11, 11, 1, 15, 15, 13, [[0, '#fff3b0'], [1, '#e0a91f']]); g.fill();
     g.strokeStyle = '#8d5f08'; g.lineWidth = 1.5; g.stroke();
   },
+
+  // The guest: an apa in a white kimeshek (headdress) with an ornamented band; faces in the dishes' style.
+  guest_wait() { this._apa('wait'); },
+  guest_happy() { this._apa('happy'); },
+  guest_sad() { this._apa('sad'); },
+  _apa(mood) {
+    const g = MK(256, 256); g.translate(128, 134); g.scale(116, 116);
+    g.lineJoin = 'round'; g.lineCap = 'round';
+    const ink = '#4a2a12';
+    // kimeshek: white cloth around the face, wide at the shoulders
+    g.beginPath();
+    g.moveTo(-0.7, 0.98); g.bezierCurveTo(-1.0, 0.4, -0.92, -0.58, -0.5, -0.82);
+    g.bezierCurveTo(-0.2, -1.0, 0.2, -1.0, 0.5, -0.82);
+    g.bezierCurveTo(0.92, -0.58, 1.0, 0.4, 0.7, 0.98); g.closePath();
+    g.fillStyle = rg(g, -0.3, -0.45, 0.1, 0, 0, 1.05, [[0, '#ffffff'], [1, '#e6dcc6']]); g.fill();
+    g.strokeStyle = ink; g.lineWidth = 0.05; g.stroke();
+    // ornamented band over the forehead
+    g.beginPath(); g.ellipse(0, -0.36, 0.66, 0.4, 0, Math.PI * 1.1, Math.PI * 1.9);
+    g.strokeStyle = '#b8322a'; g.lineWidth = 0.11; g.stroke();
+    g.strokeStyle = '#f2c448'; g.lineWidth = 0.025; g.stroke();
+    for (let k = 0; k <= 6; k++) {
+      const a = Math.PI * (1.14 + k * 0.12);
+      circ(g, Math.cos(a) * 0.66, -0.36 + Math.sin(a) * 0.4, 0.028); g.fillStyle = '#f2c448'; g.fill();
+    }
+    // face, with grey hair peeking out under the band
+    ell(g, 0, 0.14, 0.5, 0.56);
+    g.fillStyle = rg(g, -0.15, -0.05, 0.05, 0, 0.14, 0.56, [[0, '#f9d9b8'], [1, '#e6ad84']]); g.fill();
+    g.save(); ell(g, 0, 0.14, 0.5, 0.56); g.clip();
+    ell(g, 0, -0.42, 0.56, 0.2); g.fillStyle = '#d8d2c8'; g.fill();
+    g.strokeStyle = '#b9b1a4'; g.lineWidth = 0.02;
+    for (const x of [-0.2, 0, 0.2]) { g.beginPath(); g.moveTo(x - 0.08, -0.3); g.quadraticCurveTo(x, -0.36, x + 0.08, -0.28); g.stroke(); }
+    g.restore();
+    ell(g, 0, 0.14, 0.5, 0.56); g.strokeStyle = ink; g.lineWidth = 0.045; g.stroke();
+    // laugh lines at the eye corners
+    g.strokeStyle = 'rgba(120,60,30,0.45)'; g.lineWidth = 0.018;
+    for (const sx of [-1, 1]) {
+      g.beginPath(); g.moveTo(sx * 0.33, 0.1); g.lineTo(sx * 0.4, 0.07); g.stroke();
+      g.beginPath(); g.moveTo(sx * 0.33, 0.14); g.lineTo(sx * 0.4, 0.15); g.stroke();
+    }
+    if (mood === 'wait') drawFace(g, { s: 0.5, y: 0.14, e: 'n', m: 'smile' });
+    else if (mood === 'happy') drawFace(g, { s: 0.5, y: 0.14, e: 'h', m: 'big' });
+    else {
+      // left without being served: worried brows, small eyes, frown
+      g.save(); g.translate(0, 0.14); g.scale(0.8, 0.8);
+      g.fillStyle = 'rgba(255,96,110,0.3)';
+      ell(g, -0.44, 0.16, 0.12, 0.07); g.fill(); ell(g, 0.44, 0.16, 0.12, 0.07); g.fill();
+      g.strokeStyle = '#2a160c'; g.fillStyle = '#2a160c'; g.lineWidth = 0.05;
+      for (const sx of [-1, 1]) {
+        g.beginPath(); g.moveTo(sx * 0.38, -0.12); g.lineTo(sx * 0.16, -0.2); g.stroke();
+        ell(g, sx * 0.27, 0.01, 0.06, 0.075); g.fill();
+      }
+      g.lineWidth = 0.045; g.beginPath(); g.arc(0, 0.27, 0.1, Math.PI * 1.15, Math.PI * 1.85); g.stroke();
+      g.restore();
+    }
+  },
+  arrow() {
+    const g = MK(64, 80);
+    g.beginPath();
+    g.moveTo(22, 4); g.lineTo(42, 4); g.lineTo(42, 40); g.lineTo(58, 40); g.lineTo(32, 76); g.lineTo(6, 40); g.lineTo(22, 40); g.closePath();
+    const gr = g.createLinearGradient(0, 0, 0, 80); gr.addColorStop(0, '#fff3b0'); gr.addColorStop(1, '#e0a91f');
+    g.fillStyle = gr; g.fill(); g.lineJoin = 'round'; g.strokeStyle = '#8d5f08'; g.lineWidth = 4; g.stroke();
+  },
 };
 
-if (NAME.startsWith('dish_') || NAME.startsWith('dishblink_')) {
+const MOODS = {
+  scared: { e: 'w', m: 'wob', sweat: 1 },
+  squint: { e: 'x', m: 'o' },
+  happy: { e: 'h', m: 'big' },
+};
+// wait for pictures (beshbarmak.jpg) before drawing
+window.addEventListener('load', () => {
+if (NAME.startsWith('dish')) {
+  const kind = NAME.slice(4, NAME.indexOf('_'));
   const i = parseInt(NAME.split('_')[1], 10), size = +NAME.split('@')[1];
-  if (NAME.startsWith('dishblink_')) DISHES[i].face.e = 'h';
+  if (kind === 'blink') DISHES[i].face.e = 'h';
+  if (MOODS[kind]) Object.assign(DISHES[i].face, MOODS[kind]);
   MK(size, size).drawImage(makeSprite(i, size), 0, 0);
 } else {
   T_[NAME]();
 }
+});
 """
 
 PAGE = """<!DOCTYPE html><html><head><meta charset="utf-8">
+<base href="../../Prototype/">
 <style>html,body{margin:0;padding:0;background:transparent;overflow:hidden}canvas{display:block}</style>
 </head><body><canvas id="c"></canvas><script>
 'use strict';
